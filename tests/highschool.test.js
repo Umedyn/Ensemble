@@ -327,3 +327,50 @@ test('a generated start in Mito composes and plays', async () => {
   assert.deepEqual([...E.Engine.regionChain(state, E.Engine.playerRegion(state))], ['mito-downtown', 'mito', 'ibaraki', 'kanto']);
   assert.equal(E.dayName(state.scenario, state.time.day), 'Wednesday 8 April 2026');
 });
+
+// ---------- where a skip leaves the player ----------
+
+// Playtest, 2026-12-11: "Walk to school with Aoi" skipped to the entrance
+// ceremony in the gym, but left Sora in front of the house: the plan named
+// the school, not the room the model put Sora in.
+function skipTo(E, where) {
+  return mockLLM(E, (call) => {
+    if (call.kind.startsWith('intent (agenda)')) return { routine: true };
+    if (call.kind.startsWith('intent')) return { montage: [{ after: '1h', text: 'You walk up the cherry slope with Aoi.' }], events: [], major_event: { text: 'The entrance ceremony begins in the gym.', scope: 'local' }, positions: [], player_where: where };
+    if (call.kind.startsWith('narrate')) return '[+0m] You walk to school with Aoi.\n\n[+1h] Inside the gym, the ceremony begins.';
+    if (call.kind.startsWith('update')) return { facts: [], state: [], relations: [] };
+    return { title: 'T', summary: 'S' };
+  });
+}
+const skipGuards = (out, type) => [...out.res.guards].filter((g) => g.type === type).map((g) => g.detail);
+
+test('a skip whose plan names a place goes there: walking to school ends in the gym the downtime puts the player in', async () => {
+  const { E, state } = game();
+  Object.values(state.characters).forEach((c) => { c.agenda = null; });
+  skipTo(E, 'gym');
+  const out = await E.Engine.runTurn(state, 'Walk to school with Aoi.', 'major');
+  assert.equal(state.characters.sora.status.location, 'gym', skipGuards(out, 'move cancelled').join('; '));
+});
+
+test('a skip still never takes the player somewhere their plan doesn\'t name, nor through a locked door', async () => {
+  const quiet = game();
+  Object.values(quiet.state.characters).forEach((c) => { c.agenda = null; });
+  skipTo(quiet.E, 'gym');
+  const stay = await quiet.E.Engine.runTurn(quiet.state, 'Read a manga in my room.', 'major');
+  assert.notEqual(quiet.state.characters.sora.status.location, 'gym');
+  assert.ok(skipGuards(stay, 'move cancelled').length);
+  // Already at school, "school" is no reason to be anywhere in it: the room has to be named.
+  const there = game();
+  Object.values(there.state.characters).forEach((c) => { c.agenda = null; });
+  there.E.Engine.setLocation(there.state, 'sora', 'hallway');
+  skipTo(there.E, 'gym');
+  await there.E.Engine.runTurn(there.state, 'Study at school.', 'major');
+  assert.equal(there.state.characters.sora.status.location, 'hallway');
+  // The roof door is locked, and Sora has no key.
+  const roof = game();
+  Object.values(roof.state.characters).forEach((c) => { c.agenda = null; });
+  skipTo(roof.E, 'rooftop');
+  const out = await roof.E.Engine.runTurn(roof.state, 'Go up to the rooftop.', 'major');
+  assert.notEqual(roof.state.characters.sora.status.location, 'rooftop');
+  assert.ok(skipGuards(out, 'move cancelled').some((g) => /rooftop/.test(g)), skipGuards(out, 'move cancelled').join('; '));
+});

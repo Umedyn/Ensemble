@@ -4764,12 +4764,33 @@
   }
 
   // True when the player's own words name a location ("work in the lab").
+  const saysAny = (text, names) => {
+    const t = ' ' + String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ';
+    return names.map((n) => String(n || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim())
+      .some((n) => n.length > 2 && t.includes(' ' + n + ' '));
+  };
   function planNames(state, text, locId) {
     const l = state.locations[locId];
-    const t = ' ' + String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ';
-    return [l.id, l.name].concat(l.name.split(/\s*&\s*|\s+and\s+/))
-      .map((n) => String(n).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim())
-      .some((n) => n.length > 2 && t.includes(' ' + n + ' '));
+    return saysAny(text, [l.id, l.name].concat(l.name.split(/\s*&\s*|\s+and\s+/)));
+  }
+  // A skip's plan takes the player to a room when it names the room, or a
+  // place they aren't in yet that holds it (playtest 2026-12-11: "Walk to
+  // school with Aoi" ended at the ceremony in the gym): the place's name or
+  // kind ("school"), a region it is in ("Mito"), or "home" for the place of
+  // their home room. Already in that place, only the room itself will do.
+  function planTakes(state, text, from, to) {
+    if (planNames(state, text, to)) return true;
+    const site = state.locations[to].site;
+    const s = site && state.sites && state.sites[site];
+    if (s && site !== state.locations[from].site) {
+      const kind = String(s.kind || '').toLowerCase().trim();
+      if (saysAny(text, [s.name, kind, kind.split(/\s+/).pop()])) return true;
+      const home = ((state.characters[state.player].places || {}).home);
+      if (home && state.locations[home] && state.locations[home].site === site && saysAny(text, ['home'])) return true;
+    }
+    const chain = (loc) => { const r = Eng.regionOf(state, loc); return r ? E.Scenario.regionChainIn(state.scenario.regions || [], r) : []; };
+    const mine = new Set(chain(from));
+    return chain(to).filter((r) => !mine.has(r)).some((r) => saysAny(text, [(Eng.regionDef(state, r) || {}).name]));
   }
 
   // ---------- journeys (R-2) ----------
@@ -5101,8 +5122,10 @@
       Eng.setLocation(state, state.player, usual);
       if (usual !== frame.startLoc) guard(res, 'resolve', 'routine day', `the plan keeps to routine: ${state.locations[usual].name}`);
     } else if (pw && pw !== frame.startLoc) {
-      if (planNames(state, action, pw)) state.characters[state.player].status.location = pw;
-      else guard(res, 'resolve', 'move cancelled', `the downtime put the player in ${pw}; their plan doesn't take them there`);
+      const why = Eng.moveProblem(state, state.player, frame.startLoc, pw);
+      if (!planTakes(state, action, frame.startLoc, pw)) guard(res, 'resolve', 'move cancelled', `the downtime put the player in ${pw}; their plan doesn't take them there`);
+      else if (why) guard(res, 'resolve', 'move cancelled', `the downtime put the player in ${pw}: ${why}`);
+      else Eng.setLocation(state, state.player, pw);
     }
     Eng.revealAround(state, res);
     // An ending the engine checks closes the downtime's scene; one set for
