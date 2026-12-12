@@ -1078,16 +1078,43 @@ Ends: ${E.fmtTime(state)}, ${pc.name} ${moved ? `now in ${endLoc.name}` : `still
     : `\n=== PLAYER ACTION (not done yet; time span: ${frame.stepLabel}) ===\n"${action}"\n${name(state, state.player)} attempts this now. It has not happened yet: the new scene starts here and plays it out, as RESOLVED says.`);
   B.resolved = ({ state, res }) => '\n=== RESOLVED (final — narrate these faithfully) ===\n' + outcomeLines(state, res, true);
 
+  // The clock at the beat markers (playtest 2026-12-11, Gemma 4 12B: "as the
+  // afternoon lessons wind down" at 12:56, two hours into a scene that began
+  // at 10:56). Small models don't add minutes to a time, so the prompt does,
+  // with the part of the day. The scene ends at the state's time; spans under
+  // an hour or over two days get no line. unit: 'm' or 'h', as the markers are.
+  const PART_OF_DAY = [[5, 'night'], [8, 'early morning'], [11, 'morning'], [13, 'midday'], [17, 'afternoon'], [19, 'early evening'], [23, 'evening'], [24, 'night']];
+  P.clockLine = function (state, span, unit) {
+    if (!(span >= 60 && span <= 48 * 60)) return null;
+    const end = state.time.day * 1440 + Math.round(state.time.hour * 60);
+    const start = end - span;
+    const every = [30, 60, 120, 180, 360].find((s) => span / s <= 4) || 720;
+    const u = unit || (every < 60 ? 'm' : 'h');
+    const marks = [];
+    for (let at = 0; at < span; at += every) marks.push(at);
+    marks.push(span);
+    const say = (at) => {
+      const t = start + at;
+      const h = Math.floor((((t % 1440) + 1440) % 1440) / 60);
+      const clock = E.fmtClock(state.scenario, { day: Math.floor(t / 1440), hour: (((t % 1440) + 1440) % 1440) / 60 });
+      const label = u === 'm' ? `[+${at}m]` : `[+${Math.round(at / 60 * 10) / 10}h]`;
+      const when = Math.floor(start / 1440) === Math.floor(t / 1440) ? clock.slice(clock.lastIndexOf(',') + 2) : clock;
+      return `${label} ${when} (${PART_OF_DAY.find(([to]) => h < to)[1]})`;
+    };
+    return `Clock: ${marks.map(say).join(', ')}. What each beat shows fits its time of day: lessons, meals, the light and what people are doing then.`;
+  };
+
   // Steps with a loose length, where the beats should spread across the span.
   const SPREAD_STEPS = ['hour', 'hours'];
 
-  B.narrateTask = ({ frame, pc, startLoc, endLoc, moved, span }) => {
+  B.narrateTask = ({ state, frame, pc, startLoc, endLoc, moved, span }) => {
+    const clock = (P.LENGTH.beats[frame.stepId] || [])[1] === 1 ? null : P.clockLine(state, span, span <= 240 ? 'm' : 'h');
     const spread = SPREAD_STEPS.includes(frame.stepId) ? ` Spread the beats across the whole span: the last one starts around [+${Math.round(span * 0.75)}m].` : '';
     return `
 === TASK ===
 Write the next scene in second person, present tense ("you" is ${pc.name}): ${PARA_GUIDE[frame.stepId] || PARA_GUIDE.hour} short paragraphs in all, each 2 to 4 sentences (${frame.words || P.LENGTH.scene.words} words). Bring the characters to life through dialogue and small actions in their own voices.
 Time: ${STEP_GUIDE[frame.stepId] || STEP_GUIDE.hour}
-Beats: ${BEAT_GUIDE[frame.stepId] || BEAT_GUIDE.hour} Start each beat on its own line with a time marker in brackets: minutes since the scene started, like [+0m], [+25m], [+50m] (use hours for long spans, like [+5h]). ${(P.LENGTH.beats[frame.stepId] || [])[1] === 1 ? 'Use that one marker only.' : `The last marker is at most [+${span}m].`}${spread} End each beat on something the player could react to, since the player may step in between beats.
+Beats: ${BEAT_GUIDE[frame.stepId] || BEAT_GUIDE.hour} Start each beat on its own line with a time marker in brackets: minutes since the scene started, like [+0m], [+25m], [+50m] (use hours for long spans, like [+5h]). ${(P.LENGTH.beats[frame.stepId] || [])[1] === 1 ? 'Use that one marker only.' : `The last marker is at most [+${span}m].`}${spread} End each beat on something the player could react to, since the player may step in between beats.${clock ? `\n${clock}` : ''}
 Structure:
 1. The scene is set in ${moved ? `${startLoc.name}, then ${endLoc.name}` : (startLoc ? startLoc.name : frame.startLoc)}. Open with ${pc.name}'s action, carried out in the first paragraph.
 2. Then show how the others react to it and what they do, in the order that makes sense.
@@ -1110,9 +1137,9 @@ Hard rules:
 
   // The scene stopped well short of the time step: ask for the rest of it.
   B.sceneSoFar = ({ sceneSoFar }) => `\n=== SCENE SO FAR ===\n${sceneSoFar}`;
-  B.narrateMoreTask = ({ frame, pc, startLoc, endLoc, moved, span, fromMinutes }) => `
+  B.narrateMoreTask = ({ state, frame, pc, startLoc, endLoc, moved, span, fromMinutes }) => `
 === TASK ===
-Continue the scene above. It stops at [+${fromMinutes}m], but this turn covers ${frame.stepLabel} (${span} minutes). Write 1 or 2 more beats, 1 or 2 short paragraphs in all (${P.LENGTH.more.words} words), in second person, present tense ("you" is ${pc.name}). Start each beat on its own line with a time marker counted from the start of the scene, later than [+${fromMinutes}m]; the last one around [+${Math.round(span * 0.85)}m] and at most [+${span}m].
+Continue the scene above. It stops at [+${fromMinutes}m], but this turn covers ${frame.stepLabel} (${span} minutes). Write 1 or 2 more beats, 1 or 2 short paragraphs in all (${P.LENGTH.more.words} words), in second person, present tense ("you" is ${pc.name}). Start each beat on its own line with a time marker counted from the start of the scene, later than [+${fromMinutes}m]; the last one around [+${Math.round(span * 0.85)}m] and at most [+${span}m].${P.clockLine(state, span, 'm') ? `\n${P.clockLine(state, span, 'm')}` : ''}
 Time: ${STEP_GUIDE[frame.stepId] || STEP_GUIDE.hour} Compress the routine part ("For the next half hour…").
 Hard rules:
 - Carry on from where the scene stops. Do not repeat or rewrite it.
@@ -1267,7 +1294,7 @@ ${worldLines(state)}`;
   B.whereEveryone = ({ state, doings }) => (doings.length
     ? '\n=== WHERE EVERYONE IS WHEN IT HITS ===\n' + doings.map((p) => `- ${name(state, p.id)}: ${Eng().inWords(state, p.id)}, ${p.doing}`).join('\n')
     : null);
-  B.narrateSkipTask = ({ pc, loc, frame }) => {
+  B.narrateSkipTask = ({ state, pc, loc, frame }) => {
     const dead = pc.status.health === 'dead';
     const useDays = frame.days >= 2;
     const mins = frame.spanMinutes || Math.round(frame.days * 1440);
@@ -1275,7 +1302,7 @@ ${worldLines(state)}`;
     const endMark = useDays ? `[+${frame.days}d]` : useMins ? `[+${mins}m]` : `[+${Math.round(mins / 60)}h]`;
     return `
 === TASK ===
-Write 3 or 4 beats in second person ("you" is ${pc.name}): one short paragraph each, 2 to 4 sentences, and at most two for the final beat (${P.LENGTH.downtime.words} words in total). Start each beat on its own line with a time marker since the downtime began: ${useDays ? '[+0d], [+3d], [+8d]' : useMins ? '[+0m], [+20m], [+45m]' : '[+0h], [+6h], [+15h]'} and so on.
+Write 3 or 4 beats in second person ("you" is ${pc.name}): one short paragraph each, 2 to 4 sentences, and at most two for the final beat (${P.LENGTH.downtime.words} words in total). Start each beat on its own line with a time marker since the downtime began: ${useDays ? '[+0d], [+3d], [+8d]' : useMins ? '[+0m], [+20m], [+45m]' : '[+0h], [+6h], [+15h]'} and so on.${!useDays && P.clockLine(state, mins, useMins ? 'm' : 'h') ? `\n${P.clockLine(state, mins, useMins ? 'm' : 'h')}` : ''}
 1. The first beats are a brief montage of the downtime, starting after the last scene (never retell it), a few sentences each: how the days pass, how people get along, the small things. ${pc.name} does only what their plan says and treats people according to the feelings in STATUS; others deal with whatever comes up.
 2. The final beat starts with ${endMark} and is a live scene in present tense: ${frame.arrival ? `${pc.name} arrives at ${frame.arrival}, and whoever is there notices` : `the thing that ends the downtime hits ${loc ? loc.name : 'where ' + pc.name + ' is'}, and the people there react in their own voices`}.
 Hard rules:
