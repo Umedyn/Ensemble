@@ -71,6 +71,8 @@
   // A player who leads or is favored in a group (task G-6) gets the orders
   // task and its reply field in every intent call (task 7-7: the captain).
   Mem.ORDERS_USER = 150;
+  // The own-secret block's heading and line, around the secret itself.
+  Mem.OWN_SECRET_USER = 40;
   Mem.budgets = function (state) {
     const t = E.contextTier();
     const ctx = t.tokens;
@@ -78,10 +80,15 @@
     if (!state || !state.scenario || !E.Prompts) return out;
     // A brief cast (task 7-2) carries each present person's wants and voice,
     // and the background's whereabouts, in the user message instead.
-    const user = t.user + (E.Prompts.castBrief(state) ? Mem.BRIEF_CAST_USER : 0) + (E.Prompts.commandable && E.Prompts.commandable(state).length ? Mem.ORDERS_USER : 0);
+    // The player's own secret rides in the intent and narration calls.
+    const pc = state.characters && state.characters[state.player];
+    const own = pc && pc.secret ? E.estTokens(pc.secret) + Mem.OWN_SECRET_USER : 0;
+    const user = t.user + (E.Prompts.castBrief(state) ? Mem.BRIEF_CAST_USER : 0) + (E.Prompts.commandable && E.Prompts.commandable(state).length ? Mem.ORDERS_USER : 0) + own;
     const room = ctx - t.reply - user - Mem.fixedHeader(state);
     out.facts = Math.min(out.facts, Math.max(Mem.FLOOR.facts, Math.floor(room * 0.55)));
     out.story = Math.min(out.story, Math.max(Mem.FLOOR.story, Math.floor(room * 0.45)));
+    // Memory already at its floor: the own secret's room comes out of lore.
+    if (own && room * 0.55 < Mem.FLOOR.facts) out.lore = Math.max(0, out.lore - own);
     return out;
   };
   // Tokens in the header's fixed part (all but its live blocks) for this

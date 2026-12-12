@@ -167,3 +167,29 @@ test('the update asks for details, in the facts part, and its reply may leave th
   assert.ok(E.Prompts.UPDATE_PARTS.facts.keys.includes('details'));
   assert.match(E.Prompts.update(state, 'Look.', { outcomes: [], events: [] }, 'You look.', [], false), /- details: /);
 });
+
+test('only physical objects become features: a smile, a sound, a person or what someone wears never do', () => {
+  const { E, state, here } = game();
+  const other = E.Engine.cast(state, { includePlayer: false })[0];
+  const who = state.characters[other].name.split(/\s+/)[0];
+  const before = E.Engine.features(state, here).length;
+  const report = file(E, state, [
+    { text: 'Her smile is warm and steady.', thing: 'Smile', about: [] },
+    { text: 'A low hum fills the room.', thing: 'low hum', about: [] },
+    { text: `${who} stands by the door.`, thing: who, about: [] },
+  ]);
+  assert.ok(rejected(report, /"smile" is not an object/));
+  assert.ok(rejected(report, /"low hum" is not an object/));
+  assert.ok(rejected(report, /is a person/));
+  assert.equal(E.Engine.features(state, here).length, before, 'nothing added to the map');
+  const worn = file(E, state, [{ text: `${who}'s leather jacket is torn at the elbow.`, thing: 'leather jacket', about: [] }]);
+  assert.ok(rejected(worn, /on a person/));
+  const kept = file(E, state, [{ text: 'You hand her the crowbar; it leans by the shelves.', thing: 'crowbar', about: [] }]);
+  assert.ok(E.Engine.features(state, here).some((f) => f.name === 'crowbar'), `kept: ${[...kept.rejected]}`);
+});
+
+test('the player action cannot add a feature that is not an object ("I smile at her")', () => {
+  const { E, state } = game();
+  const out = E.Engine.inferFeature(state, { name: 'smile', to: null }, 'I smile at her');
+  assert.match(out.error, /not an object/);
+});

@@ -104,3 +104,10 @@ test('a world without items is unchanged: no shape, no prompt lines, and item ch
   assert.deepEqual([...r.rejected], ['items — this world has no items']);
   assert.equal(state.characters.bauer.items, undefined);
 });
+
+test('an item has to be a thing: a smile or a feeling is dropped and reported', () => {
+  const { E, state } = game();
+  const report = update(E, state, [{ who: 'okafor', item: 'smile' }, { who: 'bauer', item: 'nervous feeling' }]);
+  assert.equal(report.rejected.filter((r) => /not an object/.test(r)).length, 2);
+  assert.ok(!names(state.characters.okafor).includes('smile'));
+});

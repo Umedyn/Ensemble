@@ -601,14 +601,18 @@
   // (Eng.sceneFront); the per-person blocks are for them, and "everyone" is
   // the whole room, for who is offstage.
   P.intent = (state, present, action, stepLabel, stepId, due, front) =>
-    P.build('intent', { state, sc: state.scenario, present: front || present, everyone: present, forNarrator: false, action, stepLabel, stepId, due: due || {} });
+    P.build('intent', { state, sc: state.scenario, present: front || present, everyone: present, forNarrator: false, action, stepLabel, stepId, due: due || {}, ownInPrivate: true });
 
   // The step someone's agenda is on (task 2-2); intent-side only.
   const working = (c) => { const st = Eng().agendaStep(c); return st ? st.text : null; };
 
   // Secrets and private facts of the people present: only ever in the intent call.
-  B.private = ({ state, present }) => {
+  // The single intent call carries the player's own secret here, one line
+  // (8K: Oregon Trail's intent had no room for a block of its own).
+  B.private = ({ state, present, ownInPrivate }) => {
     const priv = [];
+    const pc = state.characters[state.player];
+    if (ownInPrivate && pc.secret) priv.push(`- ${pc.name}'s own secret (only the player knows; ${pc.name} never says or acts on it unless the player's action does): ${pc.secret}`);
     present.forEach((id) => {
       const c = state.characters[id];
       if (working(c)) priv.push(`- ${c.name}'s aim: ${c.agenda.goal} (next: ${working(c)})`);
@@ -621,6 +625,15 @@
       Mem().privateFacts(state, id).slice(-6).forEach((f) => priv.push(`- ${c.name} knows: ${f.text}`));
     });
     return priv.length ? '\n=== PRIVATE (each item is known ONLY to the character named) ===\n' + priv.join('\n') : null;
+  };
+  // The player character's own secret: the player knows it, so the intent and
+  // the narrator may too (rule 6), so scenes can play close to it. Nobody else
+  // learns it from here: it is never in a fact or the header.
+  B.ownSecret = ({ state }) => {
+    const pc = state.characters[state.player];
+    if (!pc || !pc.secret) return null;
+    return `\n=== ${pc.name.toUpperCase()}'S OWN SECRET (the player knows it; no one else does) ===\n${pc.secret}\n` +
+      `It may colour ${pc.name}'s thoughts and answers; they never say it or act on it unless the player's action does.`;
   };
   // Minor people with the player (task 2-3): ids for events, and their notes.
   // The rest go on one short line (no notes), so events can use their ids too.
@@ -748,9 +761,9 @@ ${reply(P.shapes.intent(state, present, action, due, stepId))}`;
   // what differs. Engine.intentCalls merges their replies into the single
   // call's object, so nothing after it changes.
   const INTENT_SHARED = ['now', 'castHere', 'lore', 'sceneFacts', 'knownPlaces', 'lastScene', 'intentAction'];
-  P.layouts.intentPlayer = INTENT_SHARED.concat(['crisisNow', 'intentPlayerTask']);
+  P.layouts.intentPlayer = INTENT_SHARED.concat(['ownSecret', 'crisisNow', 'intentPlayerTask']);
   P.layouts.intentChars = INTENT_SHARED.concat(['privateFor', 'playerDoing', 'crisisNow', 'reckoningNow', 'intentCharsTask']);
-  P.layouts.intentEvents = INTENT_SHARED.concat(['hiddenPlaces', 'extrasHere', 'standees', 'offstage', 'background', 'agendaDue', 'crisisNow', 'reckoningNow', 'intentsSoFar', 'intentEventsTask']);
+  P.layouts.intentEvents = INTENT_SHARED.concat(['ownSecret', 'hiddenPlaces', 'extrasHere', 'standees', 'offstage', 'background', 'agendaDue', 'crisisNow', 'reckoningNow', 'intentsSoFar', 'intentEventsTask']);
   P.INTENT_PARTS = { player: ['player'], chars: ['intents'], events: ['group_intents', 'events', 'new_extras', 'canon'] };
   // o: { part: 'player' | 'chars' | 'events', who: the people a chars call is
   // for, player: the player's part, intents: the people's parts so far }.
@@ -971,7 +984,7 @@ ${reply(P.shapes.intentPart(state, present, action, due, stepId, 'events'))}`;
   // ---------- scene and its continuation ----------
   // Frame, status, last scene, player action and resolved outcomes are shared
   // by the scene and its continuation.
-  const SCENE_CONTEXT = ['sceneFrame', 'status', 'castHere', 'lore', 'sceneFacts', 'lastScene', 'sceneAction', 'resolved'];
+  const SCENE_CONTEXT = ['sceneFrame', 'status', 'ownSecret', 'castHere', 'lore', 'sceneFacts', 'lastScene', 'sceneAction', 'resolved'];
   P.layouts.narrate = SCENE_CONTEXT.concat(['worn', 'narrateTask', 'endingClose']);
   P.layouts.narrateMore = SCENE_CONTEXT.concat(['sceneSoFar', 'worn', 'narrateMoreTask', 'endingClose']);
   // An ending the engine reached this turn: the scene closes the story, after
@@ -1149,7 +1162,7 @@ Reply with the new beats only.`;
     return h >= 1 ? `about ${h} ${h === 1 ? 'hour' : 'hours'}` : 'under an hour';
   }
 
-  P.layouts.skipIntent = ['skipFrame', 'lore', 'sceneFacts', 'people', 'hiddenPlaces', 'agendaDuring', 'lastScene', 'skipTask'];
+  P.layouts.skipIntent = ['skipFrame', 'lore', 'sceneFacts', 'people', 'ownSecret', 'hiddenPlaces', 'agendaDuring', 'lastScene', 'skipTask'];
   P.skipIntent = (state, action, plan, frame, res, agendaSteps) =>
     P.build('skipIntent', { state, pc: state.characters[state.player], action, plan, frame, res, agendaSteps: agendaSteps || [] });
 
@@ -1232,7 +1245,7 @@ Guidelines:${plan.crisis ? `
     return S.obj(shape);
   };
 
-  P.layouts.narrateSkip = ['downtimeFrame', 'status', 'lore', 'sceneFacts', 'lastScene', 'montage', 'alsoDuring', 'endsIt', 'whereEveryone', 'worn', 'narrateSkipTask', 'endingClose'];
+  P.layouts.narrateSkip = ['downtimeFrame', 'status', 'ownSecret', 'lore', 'sceneFacts', 'lastScene', 'montage', 'alsoDuring', 'endsIt', 'whereEveryone', 'worn', 'narrateSkipTask', 'endingClose'];
   P.narrateSkip = function (state, action, frame, montage, doings, res, presentStart) {
     const pc = state.characters[state.player];
     const here = pc.status.location;
@@ -1402,7 +1415,7 @@ carried: ${who.length ? who.map((id) => `${id}: ${Eng().itemsText(state.characte
     const others = ids(Eng().cast(state, { includePlayer: false }), 'character_id');
     const shape = {
       facts: S.list(S.obj({ about: S.list(ids(people, 'character_id'), { max: 6 }), text: S.str('one short sentence using names, not pronouns'), known_by: S.list(ids(people.concat('all'), 'character_id'), { max: 12 }), weight: S.int(1, 3, 2), where: S.opt(ids(locs.concat(factPlaces(state)), 'location_id')) }), { max: 5 }),
-      details: S.opt(S.list(S.obj({ about: S.list(ids(people, 'character_id'), { max: 3 }), where: S.opt(ids(locs.concat(factPlaces(state)), 'location_id')), text: S.str('what the scene said, one short sentence'), thing: S.opt(S.str('the object, if it is about one')), state: S.opt(S.str('its state, if it has one')) }), { max: 3 })),
+      details: S.opt(S.list(S.obj({ about: S.list(ids(people, 'character_id'), { max: 3 }), where: S.opt(ids(locs.concat(factPlaces(state)), 'location_id')), text: S.str('what the scene said, one short sentence'), thing: S.opt(S.str('the physical object, if it is about one')), state: S.opt(S.str('its state, if it has one')) }), { max: 3 })),
       state: S.list(S.or(...kinds), { all: true, max: 16 }),
       relations: S.list(S.obj({ from: others, to: ids(Eng().cast(state), 'character_id'), delta: S.int(-15, 15, 5), reason: S.str('short reason') }), { max: 8 }),
       player_attitude: S.list(S.obj({ to: others, delta: S.int(-10, 10, -5), reason: S.str('short reason in past tense') }), { max: 4 }),
@@ -1443,7 +1456,7 @@ carried: ${who.length ? who.map((id) => `${id}: ${Eng().itemsText(state.characte
       ['facts', '- weight: 1 minor detail, 2 notable, 3 major turning point (injury, death, betrayal, discovery, confession).'],
       ['facts', '- where: the room, region or site, for a fact that belongs to a place. Leave it out for facts about people or the whole world.'],
       ['facts', '- Anything listed under REVEALS should become a fact known by the revealer and whoever was told.'],
-      ['facts', '- details: up to 3 lasting things the scene said about a place, object or person (a broken machine, a habit, a scar). Not events. For an object, give "thing" and any "state".'],
+      ['facts', '- details: up to 3 lasting things the scene said about a place, object or person (a broken machine, a habit, a scar). Not events. For an object, give "thing" and any "state": only a physical object that stays in the place (a machine, a crate, a door), never a person, a body part, a smile or look, clothes someone wears, a sound, a smell, light or a feeling.'],
       ['state', `- state: only real changes.${sc.needs.length ? ' Eating or resting lowers needs (negative delta).' : ''} Repairs or sabotage can move clocks (negative delays, positive hastens). location: only for others seen leaving or arriving in the scene. Never for ${pc}.`],
       ['state', "- groups: change a stance only when this turn would realistically change how that group sees things."],
       ['state', '- world: short factual status (e.g. "degraded, about 70% output"), only when it actually changed.'],

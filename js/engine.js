@@ -868,6 +868,8 @@
     const room = state.locations[here];
     const name = typeof raw.name === 'string' ? raw.name.replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 30) : '';
     if (!name) return { error: 'no name' };
+    const not = Eng.notAThing(state, name);
+    if (not) return { error: not };
     const words = String(actionText || '').toLowerCase().split(/[^a-z0-9]+/);
     if (!name.split(/[^a-z0-9]+/).some((w) => w.length >= 3 && words.includes(w))) return { error: `the player's action doesn't use "${name}"` };
     if (Eng.features(state, here).some((f) => f.name.toLowerCase() === name)) return { error: `${room.name} already has "${name}"` };
@@ -3673,7 +3675,7 @@
       // Not a refusal: the new detail stands, and the oldest at its home makes room.
       E.Memory.capDetails(state, fact).forEach((f) => report.applied.push(`detail dropped: the oldest at this home gives way: "${E.shorten(f.text, 60)}"`));
       if (!thing || !room) return;
-      const made = Eng.narrateFeature(state, room, thing, told, ctx);
+      const made = Eng.narrateFeature(state, room, thing, told, ctx, text);
       if (made.error) reject('detail feature', `${made.error} (${short})`);
       else if (made.note) report.applied.push(`feature: ${made.note}`);
     });
@@ -3727,6 +3729,8 @@
       const label = `item ${it ? `"${it.name}"` : '?'}`;
       if (!c || !inScene.has(id)) return reject(label, `${id || 'nobody'} is not in the scene`);
       if (!it) return reject('item', `${c.name}: no item named`);
+      const not = !Eng.findItem(c, it.name) && Eng.notAThing(state, it.name);
+      if (not) return reject(label, not);
       c.items = c.items || [];
       const held = Eng.findItem(c, it.name);
       const to = x.to != null && x.to !== '' && x.to !== false ? who(x.to) : null;
@@ -3816,11 +3820,45 @@
     }
     return null;
   };
+  // What may be a thing on the map or in someone's hands (playtest: Gemma 12B
+  // put "smile" in a room). The last word is the thing itself ("rusty pipe" →
+  // pipe); these are never objects: bodies, faces and gestures, sounds, smells,
+  // light and weather, feelings and ideas.
+  const NOT_THINGS = new Set(('face eye eyes hand hands arm arms leg legs head hair lip lips mouth cheek cheeks brow brows forehead shoulder shoulders ' +
+    'finger fingers skin breath heart chest jaw nose ear ears knuckle knuckles throat neck tooth teeth tear tears scar scars body posture ' +
+    'smile smiles grin grins frown frowns smirk scowl glare look looks glance glances gaze stare nod shrug wink sigh laugh laughter chuckle ' +
+    'expression expressions gesture gestures wave blush tone voice voices silence pause whisper whispers shout scream cry yell ' +
+    'smell smells scent odor odour stench sound sounds noise noises hum buzz echo echoes light glow shadow shadows darkness dark gloom ' +
+    'warmth heat cold chill air breeze wind rain snow fog mist sunlight moonlight haze smoke weather ' +
+    'mood tension atmosphere feeling feelings fear anger hope joy grief worry memory memories thought thoughts idea ideas plan plans ' +
+    'secret truth lie lies promise rumour rumor news story question answer problem moment time day night morning evening afternoon kindness trust').split(' '));
+  // → the reason the name is not a thing, or null.
+  Eng.notAThing = function (state, name) {
+    const n = String(name || '').toLowerCase().replace(/[^a-z0-9' -]+/g, ' ').trim();
+    const last = n.split(/\s+/).pop();
+    if (!last) return 'no name';
+    if (NOT_THINGS.has(last)) return `"${n}" is not an object`;
+    const person = Object.values(state.characters || {}).concat(Object.values(state.extras || {}))
+      .find((c) => c && [c.id, c.name, ...String(c.name || '').split(/\s+/)].some((x) => x && String(x).toLowerCase() === n));
+    if (person) return `"${n}" is a person`;
+    return null;
+  };
+  // "her smile", "Okafor's jacket": something on a person, not in the room.
+  const onPerson = (state, text, thing) => {
+    const last = thing.split(/\s+/).pop().replace(/[^a-z0-9]/g, '');
+    const names = Object.values(state.characters || {}).concat(Object.values(state.extras || {}))
+      .flatMap((c) => String((c && c.name) || '').split(/\s+/)).map((w) => w.replace(/[^A-Za-z-]/g, '')).filter((w) => w.length > 1);
+    const who = ['his', 'her', 'their', 'your', 'my'].concat(names.map((w) => `${w}'s`)).join('|');
+    return last && new RegExp(`\\b(?:${who})\\s+(?:(?!(?:the|a|an|some|this|that)\\b)[a-z-]+\\s+){0,2}${last}\\b`, 'i').test(String(text).replace(/[‘’]/g, "'"));
+  };
   // An object a detail names becomes a feature of its room, by the same limits
   // as an inferred one, only where the scene was. One the room already has
   // stays as it is. → { note } or { error }, or {} when there is nothing to add.
-  Eng.narrateFeature = function (state, room, name, told, ctx) {
+  Eng.narrateFeature = function (state, room, name, told, ctx, text) {
     const l = state.locations[room];
+    const not = Eng.notAThing(state, name);
+    if (not) return { error: not };
+    if (text && onPerson(state, text, name)) return { error: `"${name}" is on a person, not in ${l.name}` };
     if (![ctx.startLoc, ctx.endLoc].includes(room)) return { error: 'nobody in the scene was there' };
     if (Eng.features(state, room).some((f) => f.name.toLowerCase() === name)) return {};
     if ((l.features || []).length >= Eng.FEATURES_MAX) return { error: `${l.name} already has ${Eng.FEATURES_MAX} features` };
