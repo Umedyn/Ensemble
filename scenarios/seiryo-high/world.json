@@ -743,6 +743,7 @@
           "to": 22,
           "at": [
             "dorm-entrance",
+            "dorm-office",
             "dorm-kitchen",
             "dorm-lounge"
           ]
@@ -751,7 +752,8 @@
           "from": 22,
           "to": 6,
           "at": [
-            "dorm-entrance"
+            "dorm-entrance",
+            "dorm-office"
           ]
         }
       ]
@@ -1265,7 +1267,10 @@
         "cafeteria",
         "courtyard",
         "walkway",
-        "hallway"
+        "hallway",
+        "supply-room",
+        "toilets-ground",
+        "broadcast-room"
       ],
       "links": [
         {
@@ -1295,6 +1300,18 @@
         {
           "to": "hallway",
           "kind": "stairs"
+        },
+        {
+          "to": "supply-room",
+          "kind": "door"
+        },
+        {
+          "to": "toilets-ground",
+          "kind": "door"
+        },
+        {
+          "to": "broadcast-room",
+          "kind": "door"
         }
       ],
       "size": "large",
@@ -1408,7 +1425,10 @@
         "classroom-1c",
         "library",
         "council-room",
-        "upper-hall"
+        "upper-hall",
+        "computer-lab",
+        "toilets-1",
+        "science-lab"
       ],
       "links": [
         {
@@ -1434,6 +1454,18 @@
         {
           "to": "upper-hall",
           "kind": "stairs"
+        },
+        {
+          "to": "computer-lab",
+          "kind": "door"
+        },
+        {
+          "to": "toilets-1",
+          "kind": "door"
+        },
+        {
+          "to": "science-lab",
+          "kind": "door"
         }
       ],
       "level": 1,
@@ -1529,7 +1561,11 @@
         "classrooms-2",
         "classrooms-3",
         "music-room",
-        "rooftop"
+        "rooftop",
+        "home-ec",
+        "toilets-2",
+        "guidance-room",
+        "study-room"
       ],
       "links": [
         {
@@ -1551,6 +1587,22 @@
             "shinji",
             "ishida"
           ]
+        },
+        {
+          "to": "home-ec",
+          "kind": "door"
+        },
+        {
+          "to": "toilets-2",
+          "kind": "door"
+        },
+        {
+          "to": "guidance-room",
+          "kind": "door"
+        },
+        {
+          "to": "study-room",
+          "kind": "door"
         }
       ],
       "level": 2,
@@ -1648,7 +1700,8 @@
       "desc": "The old wooden building where the culture clubs live: creaking floors, club posters, a staircase up to the top floor.",
       "connects": [
         "art-room",
-        "club-room"
+        "club-room",
+        "old-store"
       ],
       "links": [
         {
@@ -1658,6 +1711,10 @@
         {
           "to": "club-room",
           "kind": "stairs"
+        },
+        {
+          "to": "old-store",
+          "kind": "door"
         }
       ],
       "features": [
@@ -1702,7 +1759,10 @@
       "desc": "The gym and its stage, where ceremonies and assemblies happen.",
       "connects": [
         "judo-dojo",
-        "field"
+        "field",
+        "changing-girls",
+        "changing-boys",
+        "gym-store"
       ],
       "links": [
         {
@@ -1711,6 +1771,18 @@
         },
         {
           "to": "field",
+          "kind": "door"
+        },
+        {
+          "to": "changing-girls",
+          "kind": "door"
+        },
+        {
+          "to": "changing-boys",
+          "kind": "door"
+        },
+        {
+          "to": "gym-store",
           "kind": "door"
         }
       ],
@@ -1795,6 +1867,237 @@
       "site": "seiryo"
     },
     {
+      "id": "supply-room",
+      "name": "Supply room",
+      "region": "mito-senba",
+      "desc": "Shelves of copy paper, boxes of chalk, the photocopier that jams, and a carton of umbrellas nobody ever came back for.",
+      "connects": [],
+      "links": [],
+      "size": "small",
+      "features": [
+        "photocopier",
+        "paper shelves",
+        "umbrella carton"
+      ],
+      "site": "seiryo"
+    },
+    {
+      "id": "toilets-ground",
+      "name": "Ground-floor toilets",
+      "region": "mito-senba",
+      "desc": "Girls' and boys' toilets either side of a row of sinks and one long mirror, smelling of bleach.",
+      "connects": [],
+      "links": [],
+      "size": "small",
+      "features": [
+        "sinks",
+        "long mirror"
+      ],
+      "site": "seiryo"
+    },
+    {
+      "id": "broadcast-room",
+      "name": "Broadcasting room",
+      "region": "mito-senba",
+      "desc": "A soundproofed box with a mixing desk and a microphone; the broadcasting club plays music over the speakers at lunch and reads the notices.",
+      "connects": [],
+      "links": [],
+      "size": "small",
+      "features": [
+        "mixing desk",
+        "microphone",
+        "school speakers switch"
+      ],
+      "site": "seiryo"
+    },
+    {
+      "id": "old-store",
+      "name": "Old wing storeroom",
+      "region": "mito-senba",
+      "desc": "Broken desks stacked to the ceiling, festival props from years past, and a dust sheet over something shaped like a piano.",
+      "connects": [],
+      "links": [],
+      "size": "small",
+      "features": [
+        "stacked desks",
+        "festival props",
+        "dust sheet"
+      ],
+      "site": "seiryo"
+    },
+    {
+      "id": "changing-girls",
+      "name": "Girls' changing room",
+      "region": "mito-senba",
+      "desc": "Lockers, wooden benches and a row of shower stalls for after PE and club practice.",
+      "connects": [],
+      "links": [],
+      "size": "small",
+      "features": [
+        "lockers",
+        "benches",
+        "shower stalls"
+      ],
+      "site": "seiryo"
+    },
+    {
+      "id": "changing-boys",
+      "name": "Boys' changing room",
+      "region": "mito-senba",
+      "desc": "Lockers, wooden benches and a row of shower stalls, and a smell of sweat that never quite goes.",
+      "connects": [],
+      "links": [],
+      "size": "small",
+      "features": [
+        "lockers",
+        "benches",
+        "shower stalls"
+      ],
+      "site": "seiryo"
+    },
+    {
+      "id": "gym-store",
+      "name": "Gym storeroom",
+      "region": "mito-senba",
+      "desc": "Rolled mats, vaulting boxes, nets and a basket of balls; the door sticks, and the only light is a high little window.",
+      "connects": [],
+      "links": [],
+      "size": "small",
+      "features": [
+        "mats",
+        "vaulting boxes",
+        "ball basket",
+        "sticking door"
+      ],
+      "site": "seiryo"
+    },
+    {
+      "id": "computer-lab",
+      "name": "Computer room",
+      "region": "mito-senba",
+      "desc": "Rows of computers under dust covers, a projector, and a teacher who checks the browser history.",
+      "connects": [],
+      "links": [],
+      "level": 1,
+      "features": [
+        "computers",
+        "projector",
+        "printer"
+      ],
+      "site": "seiryo"
+    },
+    {
+      "id": "toilets-1",
+      "name": "First-floor toilets",
+      "region": "mito-senba",
+      "desc": "Girls' and boys' toilets by the stairs, with sinks in between; where first-years go to cry or gossip.",
+      "connects": [],
+      "links": [],
+      "level": 1,
+      "size": "small",
+      "features": [
+        "sinks",
+        "mirror"
+      ],
+      "site": "seiryo"
+    },
+    {
+      "id": "science-lab",
+      "name": "Science lab",
+      "region": "mito-senba",
+      "desc": "Black benches with gas taps and sinks, a fume cupboard, the periodic table yellowing on the wall.",
+      "connects": [
+        "science-prep"
+      ],
+      "links": [
+        {
+          "to": "science-prep",
+          "kind": "door"
+        }
+      ],
+      "level": 1,
+      "features": [
+        "lab benches",
+        "gas taps",
+        "fume cupboard"
+      ],
+      "site": "seiryo"
+    },
+    {
+      "id": "science-prep",
+      "name": "Science prep room",
+      "region": "mito-senba",
+      "desc": "The science teachers' cluttered storeroom: shelves of glassware and chemicals, jars of specimens, and the anatomy skeleton.",
+      "connects": [],
+      "links": [],
+      "level": 1,
+      "size": "small",
+      "features": [
+        "chemical shelves",
+        "specimen jars",
+        "anatomy skeleton"
+      ],
+      "site": "seiryo"
+    },
+    {
+      "id": "home-ec",
+      "name": "Home economics room",
+      "region": "mito-senba",
+      "desc": "Cooking stations with stoves and sinks, sewing machines along the windows, and the smell of whatever the last class burned.",
+      "connects": [],
+      "links": [],
+      "level": 2,
+      "features": [
+        "cooking stations",
+        "sewing machines"
+      ],
+      "site": "seiryo"
+    },
+    {
+      "id": "toilets-2",
+      "name": "Second-floor toilets",
+      "region": "mito-senba",
+      "desc": "Girls' and boys' toilets by the stairs, quieter than downstairs.",
+      "connects": [],
+      "links": [],
+      "level": 2,
+      "size": "small",
+      "features": [
+        "sinks",
+        "mirror"
+      ],
+      "site": "seiryo"
+    },
+    {
+      "id": "guidance-room",
+      "name": "Career guidance room",
+      "region": "mito-senba",
+      "desc": "University brochures, past entrance papers in binders, two chairs facing a desk; where talks about the future happen.",
+      "connects": [],
+      "links": [],
+      "level": 2,
+      "size": "small",
+      "features": [
+        "university brochures",
+        "past papers"
+      ],
+      "site": "seiryo"
+    },
+    {
+      "id": "study-room",
+      "name": "Self-study room",
+      "region": "mito-senba",
+      "desc": "Partitioned desks in silent rows where third-years cram until the building closes.",
+      "connects": [],
+      "links": [],
+      "level": 2,
+      "features": [
+        "partitioned desks",
+        "silence sign"
+      ],
+      "site": "seiryo"
+    },
+    {
       "id": "dorm-entrance",
       "name": "Dorm entrance hall",
       "region": "mito-senba",
@@ -1804,7 +2107,10 @@
         "dorm-kitchen",
         "dorm-bath",
         "girls-wing",
-        "boys-wing"
+        "boys-wing",
+        "dorm-office",
+        "laundry",
+        "dorm-store"
       ],
       "links": [
         {
@@ -1826,6 +2132,18 @@
         {
           "to": "boys-wing",
           "kind": "stairs"
+        },
+        {
+          "to": "dorm-office",
+          "kind": "door"
+        },
+        {
+          "to": "laundry",
+          "kind": "door"
+        },
+        {
+          "to": "dorm-store",
+          "kind": "door"
         }
       ],
       "features": [
@@ -1906,11 +2224,12 @@
       "id": "girls-wing",
       "name": "Girls' wing corridor",
       "region": "mito-senba",
-      "desc": "Upstairs to the left: name cards on every door, a laundry room at the end, no boys past the landing.",
+      "desc": "Upstairs to the left: name cards on every door, the washroom by the stairs, no boys past the landing.",
       "connects": [
         "kazuha-room",
         "ayaka-room",
-        "lena-room"
+        "lena-room",
+        "girls-washroom"
       ],
       "links": [
         {
@@ -1924,12 +2243,16 @@
         {
           "to": "lena-room",
           "kind": "door"
+        },
+        {
+          "to": "girls-washroom",
+          "kind": "door"
         }
       ],
       "level": 1,
       "features": [
         "name cards",
-        "laundry room"
+        "notice board"
       ],
       "site": "dorm"
     },
@@ -1984,11 +2307,16 @@
       "region": "mito-senba",
       "desc": "Upstairs to the right: louder, a smell of instant noodles, no girls past the landing.",
       "connects": [
-        "goro-room"
+        "goro-room",
+        "boys-washroom"
       ],
       "links": [
         {
           "to": "goro-room",
+          "kind": "door"
+        },
+        {
+          "to": "boys-washroom",
           "kind": "door"
         }
       ],
@@ -2011,6 +2339,103 @@
       "seen": false,
       "features": [
         "closed curtains"
+      ],
+      "site": "dorm"
+    },
+    {
+      "id": "dorm-office",
+      "name": "Dorm mother's office",
+      "region": "mito-senba",
+      "desc": "Mrs. Ogura's office behind the window onto the hall: the room keys, the phone, the first-aid box and a cushion for her cat.",
+      "connects": [],
+      "links": [],
+      "size": "small",
+      "features": [
+        "room keys",
+        "phone",
+        "first-aid box"
+      ],
+      "site": "dorm"
+    },
+    {
+      "id": "laundry",
+      "name": "Laundry room",
+      "region": "mito-senba",
+      "desc": "Four washing machines, two dryers that eat socks, a rota on the wall and the stairs up to the drying deck.",
+      "connects": [
+        "dorm-roof"
+      ],
+      "links": [
+        {
+          "to": "dorm-roof",
+          "kind": "stairs"
+        }
+      ],
+      "size": "small",
+      "features": [
+        "washing machines",
+        "dryers",
+        "laundry rota"
+      ],
+      "site": "dorm"
+    },
+    {
+      "id": "dorm-store",
+      "name": "Dorm storeroom",
+      "region": "mito-senba",
+      "desc": "Suitcases, spare futons, the winter heaters in summer and the fans in winter, and boxes left by students who graduated.",
+      "connects": [],
+      "links": [],
+      "size": "small",
+      "features": [
+        "suitcases",
+        "spare futons",
+        "old boxes"
+      ],
+      "site": "dorm"
+    },
+    {
+      "id": "dorm-roof",
+      "name": "Drying deck",
+      "region": "mito-senba",
+      "desc": "The flat roof with laundry lines and a view over Lake Senba; quiet at night, if you can get past the laundry room.",
+      "connects": [],
+      "links": [],
+      "level": 2,
+      "outside": true,
+      "features": [
+        "laundry lines",
+        "railing"
+      ],
+      "site": "dorm"
+    },
+    {
+      "id": "girls-washroom",
+      "name": "Girls' washroom",
+      "region": "mito-senba",
+      "desc": "Toilets, a row of sinks and mirrors, and the morning queue for them.",
+      "connects": [],
+      "links": [],
+      "level": 1,
+      "size": "small",
+      "features": [
+        "sinks",
+        "mirrors"
+      ],
+      "site": "dorm"
+    },
+    {
+      "id": "boys-washroom",
+      "name": "Boys' washroom",
+      "region": "mito-senba",
+      "desc": "Toilets and a row of sinks, a forgotten toothbrush on every ledge.",
+      "connects": [],
+      "links": [],
+      "level": 1,
+      "size": "small",
+      "features": [
+        "sinks",
+        "mirrors"
       ],
       "site": "dorm"
     },
@@ -2267,7 +2692,8 @@
     },
     "dorm": {
       "name": "The Seiryo dorm",
-      "kind": "dormitory"
+      "kind": "dormitory",
+      "map": "dorm"
     },
     "senba-park": {
       "name": "Lake Senba and Kairakuen",
@@ -51332,6 +51758,7 @@
     ]
   },
   "sites": [
-    "seiryo"
+    "seiryo",
+    "dorm"
   ]
 }

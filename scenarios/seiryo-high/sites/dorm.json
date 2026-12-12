@@ -1,0 +1,644 @@
+{
+  "id": "dorm",
+  "name": "The Seiryo dorm",
+  "type": "dormitory",
+  "place": "dorm",
+  "tags": [],
+  "setting": [
+    "modern"
+  ],
+  "credit": "Drawn for Ensemble (The Seiryo dorm)",
+  "license": "PolyForm Noncommercial 1.0.0, with the game",
+  "image": "sites/dorm.svg",
+  "width": 1200,
+  "height": 1440,
+  "entry": "dorm-entrance",
+  "rooms": [
+    {
+      "id": "dorm-entrance",
+      "name": "Dorm entrance hall",
+      "desc": "Shoe racks, the sign-out book, Mrs. Ogura's window, and a clock that says nine o'clock is curfew.",
+      "features": [
+        "sign-out book",
+        "shoe racks",
+        "curfew clock"
+      ],
+      "shape": [
+        [
+          380,
+          300
+        ],
+        [
+          820,
+          300
+        ],
+        [
+          820,
+          380
+        ],
+        [
+          680,
+          380
+        ],
+        [
+          680,
+          540
+        ],
+        [
+          520,
+          540
+        ],
+        [
+          520,
+          380
+        ],
+        [
+          380,
+          380
+        ]
+      ],
+      "links": [
+        {
+          "to": "dorm-lounge",
+          "kind": "open"
+        },
+        {
+          "to": "dorm-kitchen",
+          "kind": "door"
+        },
+        {
+          "to": "dorm-bath",
+          "kind": "door"
+        },
+        {
+          "to": "girls-wing",
+          "kind": "stairs"
+        },
+        {
+          "to": "boys-wing",
+          "kind": "stairs"
+        },
+        {
+          "to": "dorm-office",
+          "kind": "door"
+        },
+        {
+          "to": "laundry",
+          "kind": "door"
+        },
+        {
+          "to": "dorm-store",
+          "kind": "door"
+        }
+      ]
+    },
+    {
+      "id": "dorm-lounge",
+      "name": "Dorm dining room and lounge",
+      "desc": "Long tables, a shared TV everyone fights over, a kitchen hatch where Mrs. Ogura serves.",
+      "size": "large",
+      "features": [
+        "shared TV",
+        "kitchen hatch",
+        "chore chart"
+      ],
+      "shape": [
+        [
+          380,
+          80
+        ],
+        [
+          700,
+          80
+        ],
+        [
+          700,
+          300
+        ],
+        [
+          380,
+          300
+        ]
+      ],
+      "links": [
+        {
+          "to": "dorm-kitchen",
+          "kind": "door"
+        },
+        {
+          "to": "dorm-study",
+          "kind": "door"
+        }
+      ]
+    },
+    {
+      "id": "dorm-kitchen",
+      "name": "Dorm kitchen",
+      "desc": "Mrs. Ogura's kingdom: huge rice cookers, a fridge with names on everything, no entry without permission.",
+      "features": [
+        "rice cookers",
+        "labelled fridge"
+      ],
+      "shape": [
+        [
+          700,
+          80
+        ],
+        [
+          820,
+          80
+        ],
+        [
+          820,
+          300
+        ],
+        [
+          700,
+          300
+        ]
+      ],
+      "links": []
+    },
+    {
+      "id": "dorm-bath",
+      "name": "Dorm baths",
+      "desc": "A big shared bath, girls and boys by the rota on the door.",
+      "features": [
+        "bath rota",
+        "big tub"
+      ],
+      "shape": [
+        [
+          160,
+          300
+        ],
+        [
+          380,
+          300
+        ],
+        [
+          380,
+          540
+        ],
+        [
+          160,
+          540
+        ]
+      ],
+      "links": []
+    },
+    {
+      "id": "dorm-study",
+      "name": "Dorm study room",
+      "desc": "Long desks and a whiteboard, packed before exams, a place to talk quietly the rest of the time.",
+      "size": "small",
+      "features": [
+        "long desks",
+        "whiteboard"
+      ],
+      "shape": [
+        [
+          240,
+          80
+        ],
+        [
+          380,
+          80
+        ],
+        [
+          380,
+          300
+        ],
+        [
+          240,
+          300
+        ]
+      ],
+      "links": []
+    },
+    {
+      "id": "girls-wing",
+      "name": "Girls' wing corridor",
+      "desc": "Upstairs to the left: name cards on every door, the washroom by the stairs, no boys past the landing.",
+      "level": 1,
+      "features": [
+        "name cards",
+        "notice board"
+      ],
+      "shape": [
+        [
+          160,
+          900
+        ],
+        [
+          560,
+          900
+        ],
+        [
+          560,
+          980
+        ],
+        [
+          160,
+          980
+        ]
+      ],
+      "links": [
+        {
+          "to": "kazuha-room",
+          "kind": "door"
+        },
+        {
+          "to": "ayaka-room",
+          "kind": "door"
+        },
+        {
+          "to": "lena-room",
+          "kind": "door"
+        },
+        {
+          "to": "girls-washroom",
+          "kind": "door"
+        }
+      ]
+    },
+    {
+      "id": "kazuha-room",
+      "name": "Kazuha's room",
+      "desc": "The dorm leader's room: tidy, a kettle for whoever comes crying, the council's files on the desk.",
+      "size": "small",
+      "level": 1,
+      "features": [
+        "kettle",
+        "council files"
+      ],
+      "shape": [
+        [
+          160,
+          780
+        ],
+        [
+          260,
+          780
+        ],
+        [
+          260,
+          900
+        ],
+        [
+          160,
+          900
+        ]
+      ],
+      "links": []
+    },
+    {
+      "id": "ayaka-room",
+      "name": "Ayaka's room",
+      "desc": "Lace curtains, a single good teacup, and a room far smaller than the furniture that was meant for it.",
+      "size": "small",
+      "level": 1,
+      "features": [
+        "lace curtains",
+        "one good teacup"
+      ],
+      "shape": [
+        [
+          260,
+          780
+        ],
+        [
+          360,
+          780
+        ],
+        [
+          360,
+          900
+        ],
+        [
+          260,
+          900
+        ]
+      ],
+      "links": []
+    },
+    {
+      "id": "lena-room",
+      "name": "Room 2-7",
+      "desc": "A room at the end of the girls' wing, aired out and kept ready for a new resident.",
+      "size": "small",
+      "level": 1,
+      "features": [
+        "bed",
+        "desk"
+      ],
+      "shape": [
+        [
+          360,
+          780
+        ],
+        [
+          460,
+          780
+        ],
+        [
+          460,
+          900
+        ],
+        [
+          360,
+          900
+        ]
+      ],
+      "links": []
+    },
+    {
+      "id": "boys-wing",
+      "name": "Boys' wing corridor",
+      "desc": "Upstairs to the right: louder, a smell of instant noodles, no girls past the landing.",
+      "level": 1,
+      "features": [
+        "name cards",
+        "shoe pile"
+      ],
+      "shape": [
+        [
+          640,
+          900
+        ],
+        [
+          1040,
+          900
+        ],
+        [
+          1040,
+          980
+        ],
+        [
+          640,
+          980
+        ]
+      ],
+      "links": [
+        {
+          "to": "goro-room",
+          "kind": "door"
+        },
+        {
+          "to": "boys-washroom",
+          "kind": "door"
+        }
+      ]
+    },
+    {
+      "id": "goro-room",
+      "name": "Goro's room",
+      "desc": "The judo captain's room, its door always shut. Nobody has been inside.",
+      "size": "small",
+      "level": 1,
+      "features": [
+        "closed curtains"
+      ],
+      "shape": [
+        [
+          640,
+          780
+        ],
+        [
+          740,
+          780
+        ],
+        [
+          740,
+          900
+        ],
+        [
+          640,
+          900
+        ]
+      ],
+      "links": []
+    },
+    {
+      "id": "dorm-office",
+      "name": "Dorm mother's office",
+      "desc": "Mrs. Ogura's office behind the window onto the hall: the room keys, the phone, the first-aid box and a cushion for her cat.",
+      "size": "small",
+      "features": [
+        "room keys",
+        "phone",
+        "first-aid box"
+      ],
+      "shape": [
+        [
+          380,
+          380
+        ],
+        [
+          520,
+          380
+        ],
+        [
+          520,
+          540
+        ],
+        [
+          380,
+          540
+        ]
+      ],
+      "links": []
+    },
+    {
+      "id": "laundry",
+      "name": "Laundry room",
+      "desc": "Four washing machines, two dryers that eat socks, a rota on the wall and the stairs up to the drying deck.",
+      "size": "small",
+      "features": [
+        "washing machines",
+        "dryers",
+        "laundry rota"
+      ],
+      "shape": [
+        [
+          680,
+          380
+        ],
+        [
+          820,
+          380
+        ],
+        [
+          820,
+          540
+        ],
+        [
+          680,
+          540
+        ]
+      ],
+      "links": [
+        {
+          "to": "dorm-roof",
+          "kind": "stairs"
+        }
+      ]
+    },
+    {
+      "id": "dorm-store",
+      "name": "Dorm storeroom",
+      "desc": "Suitcases, spare futons, the winter heaters in summer and the fans in winter, and boxes left by students who graduated.",
+      "size": "small",
+      "features": [
+        "suitcases",
+        "spare futons",
+        "old boxes"
+      ],
+      "shape": [
+        [
+          820,
+          300
+        ],
+        [
+          960,
+          300
+        ],
+        [
+          960,
+          460
+        ],
+        [
+          820,
+          460
+        ]
+      ],
+      "links": []
+    },
+    {
+      "id": "dorm-roof",
+      "name": "Drying deck",
+      "desc": "The flat roof with laundry lines and a view over Lake Senba; quiet at night, if you can get past the laundry room.",
+      "level": 2,
+      "outside": true,
+      "features": [
+        "laundry lines",
+        "railing"
+      ],
+      "shape": [
+        [
+          160,
+          1220
+        ],
+        [
+          1040,
+          1220
+        ],
+        [
+          1040,
+          1400
+        ],
+        [
+          160,
+          1400
+        ]
+      ],
+      "links": []
+    },
+    {
+      "id": "girls-washroom",
+      "name": "Girls' washroom",
+      "desc": "Toilets, a row of sinks and mirrors, and the morning queue for them.",
+      "size": "small",
+      "level": 1,
+      "features": [
+        "sinks",
+        "mirrors"
+      ],
+      "shape": [
+        [
+          160,
+          980
+        ],
+        [
+          300,
+          980
+        ],
+        [
+          300,
+          1080
+        ],
+        [
+          160,
+          1080
+        ]
+      ],
+      "links": []
+    },
+    {
+      "id": "boys-washroom",
+      "name": "Boys' washroom",
+      "desc": "Toilets and a row of sinks, a forgotten toothbrush on every ledge.",
+      "size": "small",
+      "level": 1,
+      "features": [
+        "sinks",
+        "mirrors"
+      ],
+      "shape": [
+        [
+          900,
+          980
+        ],
+        [
+          1040,
+          980
+        ],
+        [
+          1040,
+          1080
+        ],
+        [
+          900,
+          1080
+        ]
+      ],
+      "links": []
+    },
+    {
+      "id": "kaede-room",
+      "name": "Your dorm room",
+      "desc": "A six-mat room in the girls' wing: a bed, a desk, a window over the cherry slope, and the boxes you haven't unpacked.",
+      "size": "small",
+      "level": 1,
+      "features": [
+        "bed",
+        "desk",
+        "unpacked boxes"
+      ],
+      "shape": [
+        [
+          460,
+          780
+        ],
+        [
+          560,
+          780
+        ],
+        [
+          560,
+          900
+        ],
+        [
+          460,
+          900
+        ]
+      ],
+      "links": [
+        {
+          "to": "girls-wing",
+          "kind": "door"
+        }
+      ]
+    }
+  ]
+}

@@ -63,7 +63,7 @@ test('Japan by prefecture, Tokyo by ward, Mito by neighbourhood and Daigo by are
 test('the school, the dorm and the house are places of their own: each its own floor plan, joined by trips', () => {
   const { E, state } = game();
   const s = state.sites;
-  assert.deepEqual([s.seiryo.name, s.seiryo.rooms.length, s.dorm.rooms.length, s['hayakawa-house'].name], ['Seiryo High', 28, 11, 'The Hayakawa house']);
+  assert.deepEqual([s.seiryo.name, s.seiryo.rooms.length, s.dorm.rooms.length, s['hayakawa-house'].name], ['Seiryo High', 43, 17, 'The Hayakawa house']);
   assert.ok(Object.values(s).every((x) => x.authored && x.kept));
   assert.equal(E.Sites.playerSite(state), 'hayakawa-house');
   const plan = (room) => Object.keys(E.Engine.sitePlan(state, room).rooms).sort();
@@ -99,9 +99,10 @@ test('the school is drawn on its own floor plan: shapes and the roof door from t
   assert.equal(state.sites.seiryo.map, 'seiryo');
   assert.ok(E.Sites.imageMap(state, 'seiryo'));
   assert.ok(state.sites.seiryo.rooms.every((id) => state.locations[id].shape.length >= 3));
-  assert.deepEqual([...state.locations['upper-hall'].links.find((k) => k.to === 'rooftop').at], [975, 1640]);
+  assert.deepEqual([...state.locations['upper-hall'].links.find((k) => k.to === 'rooftop').at], [1275, 1640]);
   assert.equal(state.locations.gate.name, state.scenario.locations.find((l) => l.id === 'gate').name);
-  assert.equal(E.Sites.imageMap(state, 'dorm'), null, 'the dorm is laid out by the game');
+  assert.equal(state.sites.dorm.map, 'dorm', 'the dorm has its own drawn plan');
+  assert.ok(state.sites.dorm.rooms.every((id) => state.locations[id].shape.length >= 3));
   assert.deepEqual([...E.Sites.libraryFits(state.scenario, 'a school across town')].map((m) => m.id), [], 'the school\'s map is the school\'s');
   // Checked in plain words.
   const E2 = loadEngine();
@@ -121,8 +122,10 @@ test('the creator draws one of the world\'s places: a draft map of its rooms, sa
   const E = loadEngine();
   const SE = E.SiteEdit;
   const f = worldFiles(require('path').join(__dirname, '..', 'scenarios', 'seiryo-high'));
+  assert.deepEqual(plain(SE.places(f).map((p) => [p.id, p.map]).filter(([id]) => ['seiryo', 'dorm', 'hayakawa-house'].includes(id)).sort()), [['dorm', 'dorm'], ['hayakawa-house', null], ['seiryo', 'seiryo']]);
+  // The dorm undrawn again, to draw it from scratch.
+  delete f['world.json'].siteInfo.dorm.map;
   const places = SE.places(f);
-  assert.deepEqual(plain(places.map((p) => [p.id, p.map]).filter(([id]) => ['seiryo', 'dorm', 'hayakawa-house'].includes(id)).sort()), [['dorm', null], ['hayakawa-house', null], ['seiryo', 'seiryo']]);
   const id = SE.fromPlace(f, 'dorm');
   const m = f[SE.path(id)];
   assert.equal(m.place, 'dorm');
