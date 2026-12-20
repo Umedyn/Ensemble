@@ -100,16 +100,29 @@ test('a trip longer than the hour waits on the way and arrives when its minutes 
   assert.equal(g.where('gil'), 'city');
 });
 
-test('a person the story moved keeps that place until the next slot begins', () => {
+test('a person the story moved goes back to their slot at the next hour, unless something keeps them', () => {
   const g = game();
   g.state.characters.sora.status.location = 'city';
   advance(g, 1.5);
   g.Eng.setLocation(g.state, 'aoi', 'yard');
-  advance(g, 2);
-  assert.equal(g.state.time.hour, 11.5);
-  assert.equal(g.where('aoi'), 'yard', 'for the rest of the lesson');
-  advance(g, 2);
-  assert.equal(g.where('aoi'), 'classroom', 'the bell at one brings them back');
+  advance(g, 1);
+  assert.equal(g.state.time.hour, 10.5);
+  assert.equal(g.where('aoi'), 'classroom', 'back for the rest of the lesson, not at the next bell');
+  // Kept by the scene: the player dealing with them.
+  const kept = game();
+  kept.state.characters.sora.status.location = 'city';
+  advance(kept, 1.5);
+  kept.Eng.setLocation(kept.state, 'aoi', 'yard');
+  kept.Eng.advanceTime(kept.state, 1, { events: [], staying: { aoi: 'the player is dealing with them' } });
+  assert.equal(kept.where('aoi'), 'yard');
+  // Where the start put them holds until their next slot.
+  const start = game();
+  start.state.time = { day: MONDAY, hour: 9.5 };
+  start.Eng.setLocation(start.state, 'aoi', 'yard');
+  advance(start, 2);
+  assert.equal(start.where('aoi'), 'yard', 'the start placed them');
+  advance(start, 1);
+  assert.notEqual(start.where('aoi'), 'yard', 'the next slot moves them');
 });
 
 test('a move made before a step holds through a slot beginning in that step', () => {
@@ -124,12 +137,14 @@ test('a move made before a step holds through a slot beginning in that step', ()
   assert.notEqual(g.where('aoi'), 'classroom');
 });
 
-test('a story move ends a trip under way', () => {
+test('a story move during a trip sets them out again from where they are', () => {
   const g = game();
   advance(g, 1);
+  assert.ok(g.state.characters.gil.routineState.trip, 'on the long ride to the city');
   g.Eng.setLocation(g.state, 'gil', 'yard');
   advance(g, 3);
-  assert.equal(g.where('gil'), 'yard');
+  assert.notEqual(g.where('gil'), 'yard');
+  assert.ok(g.where('gil') === 'city' || g.state.characters.gil.routineState.trip, 'on the way again');
 });
 
 test('routines pause for the dead, the badly hurt, needs given out and an emergency around them', () => {
@@ -311,4 +326,17 @@ test('a world without routines gets no routine state', () => {
   const { E, state } = newGame('zombie-holdout');
   E.Engine.advanceTime(state, 30, { events: [] });
   assert.ok(Object.values(state.characters).every((c) => !c.routineState && !c.status.away));
+});
+
+test('someone off their place in the player\'s room is listed as leaving at the next hour, so the scene can keep them', () => {
+  const g = game();
+  g.state.time = { day: MONDAY, hour: 8.5 };
+  advance(g, 1.1); // the nine o'clock slot has begun: no longer where the start put them
+  g.state.characters.sora.status.location = 'yard';
+  g.Eng.setLocation(g.state, 'aoi', 'yard');
+  const leaving = [...g.Eng.routineLeaving(g.state, ['aoi'], 1)];
+  assert.deepEqual(JSON.parse(JSON.stringify(leaving)), [{ id: 'aoi', to: 'classroom', at: 24 }]);
+  // The hold of the step the story moved them in: nothing to say yet.
+  g.Eng.storyMove(g.state, 'aoi', 'yard');
+  assert.deepEqual([...g.Eng.routineLeaving(g.state, ['aoi'], 1)], []);
 });

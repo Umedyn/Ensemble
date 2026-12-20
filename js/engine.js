@@ -937,6 +937,7 @@
       (res.outcomes || []).forEach((o) => { if (o.visible && o.moved && o.id !== state.player) mark(o.id, o.moved); });
       (res.groups || []).forEach((g) => { if (g.visible && g.moved) mark(g.id, g.moved); });
       (res.routineMoves || []).forEach((m) => mark(m.id, m.to));
+      (res.cameOver || []).forEach((m) => mark(m.id, m.to));
       (res.director || []).forEach((d) => { if (d.visibility !== 'hidden' && d.where) (d.who || []).forEach((id) => mark(id, whereIs(state, id) || d.where)); });
     }
     Eng.present(state).forEach((id) => mark(id, here));
@@ -996,6 +997,7 @@
     (p.res.outcomes || []).forEach((o) => { if (o.visible && o.moved && o.id !== state.player) add(o.id, o.moved); });
     (p.res.groups || []).forEach((g) => { if (g.visible && g.moved) add(g.id, g.moved); });
     (p.res.routineMoves || []).forEach((m) => add(m.id, m.to, m.at));
+    (p.res.cameOver || []).forEach((m) => add(m.id, m.to, p.narration && p.narration.skip ? Infinity : m.at));
     return out;
   };
   // Where everyone stands at a beat of the scene being read (task G-11), for
@@ -2632,9 +2634,11 @@
     present.filter((id) => routineOf(state, state.characters[id])).forEach((id) => {
       let key = (state.characters[id].routineState || {}).slot;
       if (key === undefined) key = (Eng.routineSlot(state, id, state.time) || {}).key;
+      // Off their place now, they go back at the first hour (routineStep), not only when a slot begins.
+      const off = !state.characters[id].routineHold && offRoutine(state, id, state.time);
       for (let h = Math.floor(start) + 1; h <= Math.floor(start + hours); h++) {
         const t = routineTarget(state, id, { day: Math.floor(h / 24), hour: h % 24 });
-        if (!t || t.key === key) continue;
+        if (!t || (t.key === key && !(off && h === Math.floor(start) + 1))) continue;
         key = t.key;
         if (t.room === here) continue;
         out.push({ id, to: t.away ? null : t.room, at: Math.round((h - start) * 60) });
@@ -2725,6 +2729,24 @@
     // What the player can see: someone leaving their room or coming into it.
     if (was !== now && (was === here || now === here)) res.routineMoves.push({ id, to: now, at: minutes });
   }
+  // Is someone at one of the places their slot gives them? A wandering slot
+  // is anywhere; no slot is nothing to be at.
+  Eng.atRoutinePlace = function (state, id, time) {
+    const c = state.characters[id];
+    const at = Eng.routineSlot(state, id, time);
+    if (!at) return true;
+    const places = (at.slot.at || []).map((p) => routinePlace(state, id, p)).filter(Boolean);
+    if (!places.length || places.some((p) => p.wander)) return true;
+    return c.status.away ? places.some((p) => p.away) : places.some((p) => p.room === c.status.location);
+  };
+  // Off their slot's places with nothing keeping them there: walk back. What
+  // keeps them: the step the story moved them in (routineHold), where the
+  // start put them until their next slot (seeded), and routineStep's own
+  // reasons (paused, staying with the player).
+  const offRoutine = (state, id, time) => {
+    const rs = state.characters[id].routineState;
+    return !!rs && !rs.seeded && !Eng.atRoutinePlace(state, id, time);
+  };
   function routineStep(state, id, time, res) {
     const c = state.characters[id];
     const t = routineTarget(state, id, time);
@@ -2732,8 +2754,11 @@
     const rs = c.routineState;
     if (c.routineHold) { rs.slot = t.key; delete rs.trip; return; }
     const newSlot = rs.slot !== t.key;
-    if (!newSlot && !rs.trip) return;
-    if (!newSlot && c.status.location !== rs.left) { delete rs.trip; return; } // the story took them off their way
+    // Every hour, not only when a slot begins: anyone off their place goes back to it.
+    const off = !newSlot && !rs.trip && offRoutine(state, id, time);
+    if (!newSlot && !rs.trip && !off) return;
+    // The story took them off their way: they set out again from where they are.
+    if (!newSlot && rs.trip && c.status.location !== rs.left) { delete rs.trip; if (Eng.atRoutinePlace(state, id, time)) return; }
     if (routinePaused(state, id, res.beforeFire) || (res.staying || {})[id]) return;
     const walked = !newSlot && rs.trip ? rs.trip.minutes : 0;
     rs.slot = t.key;
@@ -3878,6 +3903,56 @@
   Eng.seenGoingAlong = (state, prose, c) =>
     String(prose || '').split(/\n\s*\n/).some((p) => mentions(p, c) && Eng.comesAlong(state, p));
 
+  // Someone the scene has talking with the player is in the player's room
+  // (the owner's playtests: a friend chatting at your desk while her card
+  // and the map had her in her own classroom). A paragraph with a line of
+  // dialogue where they speak, outside the quotes ("Aoi leans over, whispering",
+  // "says Aoi"), brings them over, unless something in it says the talk is from
+  // afar (a phone, a message, a letter, magic, a dream), they are seen leaving,
+  // or they can't get there within the scene. beats: [{ at, text }]; span:
+  // the scene's minutes. → [{ id, from, away, to, at }], moved and reported.
+  const SPEAKS = '(?:says?|said|saying|ask(?:s|ed|ing)?|repl(?:y|ies|ied|ying)|whisper(?:s|ed|ing)?|mutter(?:s|ed|ing)?|murmur(?:s|ed|ing)?|tells?|telling|told|answer(?:s|ed|ing)?|shout(?:s|ed|ing)?|laugh(?:s|ed|ing)?|groan(?:s|ed|ing)?|sigh(?:s|ed|ing)?|adds?|added|adding|grin(?:s|ned|ning)?|snap(?:s|ped|ping)?|insist(?:s|ed|ing)?|continu(?:es|ed|ing)|interrupt(?:s|ed|ing)?|chuckl(?:es|ed|ing)|giggl(?:es|ed|ing)|leans? (?:in|over|closer)|leaning (?:in|over|closer))';
+  const FROM_AFAR = /\b(?:phones?|call(?:s|ed|ing)?|text(?:s|ed|ing)?|messages?|messaged|email|e-mail|letters?|radio|walkie|intercom|speakers?|announcement|video|screens?|hologram|telepath\w*|magic\w*|spells?|visions?|dreams?|dreaming|dreamt|memory|memories|remembers?|recalls?|voicemail|echoes in your head|loop|comms?|headsets?|earpieces?|over the (?:wall|door|fence))\b/i;
+  const QUOTED = /"[^"]*"|“[^”]*”/g;
+  // Silent ("says nothing", "doesn't answer") or from elsewhere ("says from the lab").
+  const NOT_HERE = /\b(?:nothing|not a word|no answer|from (?:the|her|his|their|behind|across|inside|outside)|from [A-Z])\b|\b(?:doesn't|does not|don't|never|without|won't|can't)\s+(?:\w+\s+)?$/;
+  // The rooms the player was in during a played scene: where it began and the way they went.
+  const scenePassed = (state, frame, res) => {
+    const o = ((res && res.outcomes) || []).find((x) => x.id === state.player) || {};
+    return [frame.startLoc].concat(o.via || []);
+  };
+  Eng.cameToTalk = function (state, beats, span, res, passed) {
+    const here = state.characters[state.player].status.location;
+    // Someone in a room the player went through talked with them there (Mom at the door on the way out).
+    const along = new Set((passed || []).filter((r) => r !== here));
+    const prose = (beats || []).map((b) => b.text).join('\n\n');
+    const out = [];
+    Eng.cast(state, { alive: true, includePlayer: false }).forEach((id) => {
+      const c = state.characters[id];
+      if (Eng.isAt(state, id, here) || (!c.status.away && along.has(c.status.location))) return;
+      const names = Eng.moverNames(state, id).map(escRe).join('|');
+      const speaks = new RegExp(`(?:^|[^\\w])(?:${names})\\b([^.!?]{0,40}?)\\b${SPEAKS}\\b([^.!?]{0,30})|(?:^|[^\\w])${SPEAKS}\\s+(?:${names})\\b([^.!?]{0,30})`, 'gi');
+      const talks = (t) => [...t.matchAll(speaks)].some((m) => !NOT_HERE.test(m[1] || '') && !NOT_HERE.test(m[2] || m[3] || '') && !/^\s*(?:nothing|no\b)/i.test(m[2] || ''));
+      let at = null;
+      (beats || []).some((b) => String(b.text).split(/\n\s*\n/).some((p) => {
+        const t = p.replace(/[‘’]/g, "'");
+        if (!/["“]/.test(t) || FROM_AFAR.test(t) || !talks(t.replace(QUOTED, ' … '))) return false;
+        at = b.at;
+        return true;
+      }));
+      if (at == null || Eng.seenLeaving(prose, c)) return;
+      const from = c.status.location;
+      const plan = Eng.travelPlan(state, from, here, id);
+      const why = !plan || plan.blocked ? 'no way there' : plan.minutes > span ? `${state.locations[from] ? state.locations[from].name : from} is too far to come over` : Eng.moveProblem(state, id, from, here);
+      if (why) return guard(res, 'scene', 'talks from afar', `${c.name} talks with the player in the scene but stays put: ${why}`);
+      const was = c.status.away ? Eng.awayWords(c.status.away) : state.locations[from].name;
+      out.push({ id, from, away: c.status.away || null, to: here, at });
+      Eng.storyMove(state, id, here);
+      guard(res, 'scene', 'came over', `${c.name} talks with the player in the scene, so comes over from ${was}`);
+    });
+    return out;
+  };
+
   // Removes repeated paragraphs (a common small-model loop), ignoring quotes and spacing.
   // If generation hit the token cap mid-sentence, cut back to the last full sentence.
   Eng.trimIncomplete = function (text) {
@@ -4532,6 +4607,8 @@
       (p.pins || []).forEach((x) => applyPin(state, x));
       endLoc = state.characters[state.player].status.location;
       Eng.advanceTime(state, minutes / 60, { events: [], staying: p.res.staying }, p.routine === true ? true : p.routine || false);
+      // Only those the kept beats have talking with the player came over (reported when the scene was written).
+      p.res.cameOver = p.narration && p.narration.skip ? [] : Eng.cameToTalk(state, kept, p.frame.spanMinutes, { guards: [] }, scenePassed(state, p.frame, p.res));
       const entry = state.log.find((e) => e.turn === p.turn && e.type === 'scene');
       if (entry) entry.cutAt = cut;
       const actionEntry = state.log.find((e) => e.turn === p.turn && e.type === 'action');
@@ -5181,6 +5258,8 @@
     }
     const narration = { skip: true, system, action, montage, doings, presentStart };
     const beats = await writeSkipScene(state, narration, { frame, res }, phase);
+    // The final beat is the live scene: anyone talking with the player there comes over.
+    res.cameOver = Eng.cameToTalk(state, beats.slice(-1).map((b) => Object.assign({}, b, { at: 0 })), frame.spanMinutes, res);
     const text = beatsText(beats);
     state.log.push({ turn: state.turn, type: 'action', text: action || '(downtime)', time: frame.startTime, until: frame.endTime, skip: plan.reason });
     state.log.push({ turn: state.turn, type: 'resolve', outcomes: res.outcomes, events: res.events });
@@ -5957,6 +6036,8 @@
     // Everything Reroll needs to write this scene again from the same resolution.
     const narration = { system, step, before, after: timeSnapshot(state) };
     const { beats, until } = await writeScene(state, narration, { present, action, frame, res }, phase);
+    // Anyone the scene has talking with the player comes over (Eng.cameToTalk).
+    res.cameOver = Eng.cameToTalk(state, beats, frame.spanMinutes, res, scenePassed(state, frame, res));
     const text = beatsText(beats);
     const startMinutes = Math.round(pre.time.hour * 60);
     state.log.push({ turn: state.turn, type: 'action', text: action, time: frame.startTime, until });
@@ -6105,9 +6186,12 @@
       delete p.frame.correction;
       p.res.guards = (p.res.guards || []).filter((g) => g.stage !== 'scene');
       if (n.after) restoreTime(state, n.after);
+      // The old draft's talkers go back where they were; the new one decides again.
+      (p.res.cameOver || []).forEach((m) => { Eng.setLocation(state, m.id, m.from); if (m.away) state.characters[m.id].status.away = m.away; });
       let beats, until;
       if (n.skip) beats = await writeSkipScene(state, n, p, phase);
       else ({ beats, until } = await writeScene(state, n, p, phase));
+      p.res.cameOver = Eng.cameToTalk(state, n.skip ? beats.slice(-1).map((b) => Object.assign({}, b, { at: 0 })) : beats, p.frame.spanMinutes, p.res, n.skip ? [] : scenePassed(state, p.frame, p.res));
       const text = beatsText(beats);
       const scene = state.log.find((e) => e.turn === p.turn && e.type === 'scene');
       if (scene) { scene.text = text; scene.beats = beats; }
