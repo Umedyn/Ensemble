@@ -188,13 +188,14 @@ test('the intent prompt stays flat with a 12-person cast', () => {
 
 // ---------- needs and saves ----------
 
-test('secondary needs settle like routine while local ones keep climbing', () => {
+test('secondary needs settle like routine while local ones off a routine keep climbing', () => {
   const { E, state } = newGame();
   state.characters.raman.needs.hunger = 0.3;
   state.characters.okafor.needs.hunger = 0.3;
+  state.characters.okafor.routine = 'fixed';
   E.Engine.advanceTime(state, 24, { events: [] });
   assert.ok(state.characters.raman.needs.hunger < 0.4, 'background: near normal');
-  assert.ok(state.characters.okafor.needs.hunger > 0.6, 'foreground: hungry');
+  assert.ok(state.characters.okafor.needs.hunger > 0.6, 'foreground, no routine to eat in: hungry');
 });
 
 test('save migration v3→v4 gives everyone a tier, in the pending step-in copy too', () => {

@@ -14,6 +14,7 @@ test('a droid without hunger or fatigue: they never grow, show or reach the prom
   const droid = state.characters.unit7;
   assert.deepEqual(keys(droid.needs), ['stress']);
   assert.deepEqual(keys(state.characters.mara.needs), ['fatigue', 'hunger', 'stress']);
+  droid.needs.stress = 0.6;
   const before = droid.needs.stress;
   E.Engine.advanceTime(state, 20, { events: [] });
   assert.deepEqual(keys(droid.needs), ['stress'], 'twenty hours on, still no hunger or fatigue');

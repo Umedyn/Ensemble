@@ -2622,7 +2622,7 @@
     const c = state.characters[id];
     if (c.status.health === 'badly_hurt') return true;
     // Given out: they miss this slot and rest, then pick their day up again.
-    if (state.scenario.needs.some((n) => E.Scenario.hasNeed(c, n.id) && (c.needs[n.id] || 0) >= 1)) { c.routineRest = true; return true; }
+    if (c.routineSpent || state.scenario.needs.some((n) => E.Scenario.hasNeed(c, n.id) && (c.needs[n.id] || 0) >= 1)) { c.routineRest = true; return true; }
     return !beforeFire && !!(state.crisis && state.crisis.turn >= state.turn - 1 && (state.crisis.who || []).includes(id));
   }
   // People here whose routine takes them elsewhere during a span (task G-8):
@@ -2636,6 +2636,12 @@
       if (key === undefined) key = (Eng.routineSlot(state, id, state.time) || {}).key;
       // Off their place now, they go back at the first hour (routineStep), not only when a slot begins.
       const off = !state.characters[id].routineHold && offRoutine(state, id, state.time);
+      // With no hour in the span, at its end (the end-of-turn pass in runRoutines).
+      if (off && Math.floor(start + hours) === Math.floor(start)) {
+        const t = routineTarget(state, id, state.time);
+        if (t && t.room !== here) out.push({ id, to: t.away ? null : t.room, at: Math.round(hours * 60) });
+        return;
+      }
       for (let h = Math.floor(start) + 1; h <= Math.floor(start + hours); h++) {
         const t = routineTarget(state, id, { day: Math.floor(h / 24), hour: h % 24 });
         if (!t || (t.key === key && !(off && h === Math.floor(start) + 1))) continue;
@@ -2789,9 +2795,19 @@
       people.forEach((id) => { if (Eng.alive(state, id)) routineHour(state, id, time, res, Math.round((h - start) * 60)); });
     }
     delete res.beforeFire;
+    // And at the end of the turn, hour or not: anyone off their place with
+    // nothing keeping them goes back now (the owner's playtests: short steps
+    // never crossed an hour, so nobody ever went back).
+    const minutes = Math.round((end - start) * 60);
+    if (minutes > 0) people.forEach((id) => { if (Eng.alive(state, id) && !state.characters[id].routineHold && !(state.characters[id].routineState || {}).trip && offRoutine(state, id, state.time)) routineHour(state, id, state.time, res, minutes); });
     people.forEach((id) => { delete state.characters[id].routineHold; });
   }
 
+  // Where needs ease to for someone living their routine, and how fast (hours to ease about two thirds of the way).
+  Eng.NEED_REST = 0.2;
+  // The most the update step raises someone else's need in one turn.
+  Eng.NEED_RAISE_MAX = 0.25;
+  Eng.NEED_EASE_HOURS = 6;
   Eng.advanceTime = function (state, hours, res, routine) {
     const clockBefore = { day: state.time.day, hour: state.time.hour };
     const here = state.characters[state.player].status.location;
@@ -2804,17 +2820,28 @@
     state.time.hour += hours;
     while (state.time.hour >= 24) { state.time.hour -= 24; state.time.day += 1; }
     const climb = (routine && routine.climb) || [];
+    // Given out when the step began: they rest through it, even as their needs ease.
+    const spent = onRoutine.filter((id) => state.scenario.needs.some((n) => E.Scenario.hasNeed(state.characters[id], n.id) && (state.characters[id].needs[n.id] || 0) >= 1));
     state.scenario.needs.forEach((n) => {
       Eng.cast(state, { alive: true }).forEach((id) => {
         const c = state.characters[id];
         if (!E.Scenario.hasNeed(c, n.id)) return; // a need this character doesn't have (task G-5)
         const v = c.needs[n.id] || 0;
         const unmet = id === state.player && climb.includes(n.id);
+        // Someone living their routine (task G-8) eats, sleeps and unwinds in it:
+        // away from the player, or with them where their day has them anyway
+        // (classmates in class). Their needs ease toward a rested level within
+        // hours (the owner's playtest, Seiryo, 140 turns: settling over days
+        // toward "moderate" left the whole cast tired and stressed).
+        const living = id !== state.player && onRoutine.includes(id)
+          && (c.routineRest || !Eng.isAt(state, id, here) || Eng.atRoutinePlace(state, id, clockBefore));
         // People in the background live their routine: needs settle, not climb.
-        const settles = !unmet && (routine || Eng.tier(state, id) === 'secondary' || (onRoutine.includes(id) && (c.routineRest || (!Eng.isAt(state, id, here) && (c.needs[n.id] || 0) < 1))));
-        c.needs[n.id] = settles
-          ? E.clamp(0.35 + (v - 0.35) * Math.exp(-hours / 24), 0, 1)
-          : E.clamp(v + (n.perHour || 0) * hours, 0, 1);
+        const settles = !unmet && (routine || Eng.tier(state, id) === 'secondary' || living);
+        c.needs[n.id] = living && !unmet
+          ? E.clamp(Eng.NEED_REST + (v - Eng.NEED_REST) * Math.exp(-hours / Eng.NEED_EASE_HOURS), 0, 1)
+          : settles
+            ? E.clamp(0.35 + (v - 0.35) * Math.exp(-hours / 24), 0, 1)
+            : E.clamp(v + (n.perHour || 0) * hours, 0, 1);
         // How long the player has been at a need's limit (the body gives out after a while).
         if (id === state.player) {
           c.needsOver = c.needsOver || {};
@@ -2824,6 +2851,7 @@
       });
     });
     onRoutine.forEach((id) => { delete state.characters[id].routineRest; });
+    spent.forEach((id) => { state.characters[id].routineSpent = true; });
     Eng.stopClocks(state, res);
     const crisisBefore = state.crisis;
     const fireIn = Math.min(...state.clocks.filter((cl) => !cl.fired && !cl.stopped && cl.perHour > 0).map((cl) => (cl.max - cl.value) / cl.perHour), Infinity);
@@ -2837,6 +2865,7 @@
     if (!routine) advanceAgendas(state, hours);
     advancePatrols(state, hours);
     if (onRoutine.length) runRoutines(state, onRoutine, clockBefore, res, state.crisis !== crisisBefore ? fireIn : 0);
+    spent.forEach((id) => { delete state.characters[id].routineSpent; });
   };
 
   // ---------- worn phrases ----------
@@ -3542,7 +3571,11 @@
           // The player's needs climb on the engine's clock; the model can only
           // ease them (playtest-coffee-toothless: +1 fatigue after each collapse).
           if (key === state.player && Number(s.delta) > 0) return reject(label, "the player's needs only climb with time");
-          c.needs[s.need] = E.clamp(c.needs[s.need] + E.clamp(Number(s.delta) || 0, -1, 1), 0, 1);
+          // Someone else's only for what the scene showed them go through, a little a turn
+          // (the owner's playtest: the whole cast pushed up to exhausted over 140 turns).
+          const raise = Number(s.delta) > 0;
+          if (raise && !(present.includes(key) || (!c.status.away && [ctx.startLoc, ctx.endLoc].includes(c.status.location)))) return reject(label, `${c.name} wasn't in the scene`);
+          c.needs[s.need] = E.clamp(c.needs[s.need] + E.clamp(Number(s.delta) || 0, -1, Eng.NEED_RAISE_MAX), 0, 1);
         } else return reject(label, 'unknown field');
       } else if (kind === 'standee') {
         // Groups (task 3-2): count, state and location, clamped.
@@ -3921,6 +3954,23 @@
     const o = ((res && res.outcomes) || []).find((x) => x.id === state.player) || {};
     return [frame.startLoc].concat(o.via || []);
   };
+  // The beat (its minute) where the scene first has someone speak with the
+  // player face to face, or null: a paragraph with a line of dialogue where
+  // they speak outside the quotes, with no sign the talk is from afar.
+  Eng.talksAt = function (state, beats, id) {
+    const names = Eng.moverNames(state, id).map(escRe).join('|');
+    if (!names) return null;
+    const speaks = new RegExp(`(?:^|[^\\w])(?:${names})\\b([^.!?]{0,40}?)\\b${SPEAKS}\\b([^.!?]{0,30})|(?:^|[^\\w])${SPEAKS}\\s+(?:${names})\\b([^.!?]{0,30})`, 'gi');
+    const talks = (t) => [...t.matchAll(speaks)].some((m) => !NOT_HERE.test(m[1] || '') && !NOT_HERE.test(m[2] || m[3] || '') && !/^\s*(?:nothing|no\b)/i.test(m[2] || ''));
+    let at = null;
+    (beats || []).some((b) => String(b.text).split(/\n\s*\n/).some((p) => {
+      const t = p.replace(/[‘’]/g, "'");
+      if (!/["“]/.test(t) || FROM_AFAR.test(t) || !talks(t.replace(QUOTED, ' … '))) return false;
+      at = b.at;
+      return true;
+    }));
+    return at;
+  };
   Eng.cameToTalk = function (state, beats, span, res, passed) {
     const here = state.characters[state.player].status.location;
     // Someone in a room the player went through talked with them there (Mom at the door on the way out).
@@ -3930,16 +3980,7 @@
     Eng.cast(state, { alive: true, includePlayer: false }).forEach((id) => {
       const c = state.characters[id];
       if (Eng.isAt(state, id, here) || (!c.status.away && along.has(c.status.location))) return;
-      const names = Eng.moverNames(state, id).map(escRe).join('|');
-      const speaks = new RegExp(`(?:^|[^\\w])(?:${names})\\b([^.!?]{0,40}?)\\b${SPEAKS}\\b([^.!?]{0,30})|(?:^|[^\\w])${SPEAKS}\\s+(?:${names})\\b([^.!?]{0,30})`, 'gi');
-      const talks = (t) => [...t.matchAll(speaks)].some((m) => !NOT_HERE.test(m[1] || '') && !NOT_HERE.test(m[2] || m[3] || '') && !/^\s*(?:nothing|no\b)/i.test(m[2] || ''));
-      let at = null;
-      (beats || []).some((b) => String(b.text).split(/\n\s*\n/).some((p) => {
-        const t = p.replace(/[‘’]/g, "'");
-        if (!/["“]/.test(t) || FROM_AFAR.test(t) || !talks(t.replace(QUOTED, ' … '))) return false;
-        at = b.at;
-        return true;
-      }));
+      const at = Eng.talksAt(state, beats, id);
       if (at == null || Eng.seenLeaving(prose, c)) return;
       const from = c.status.location;
       const plan = Eng.travelPlan(state, from, here, id);
@@ -4661,6 +4702,14 @@
     // Then people who share a room pass something on (task B-2).
     Eng.spreadFacts(state, p.res, p.turn);
     Eng.noteSeen(state, cut ? null : p.res, p.turn);
+    // Whoever the kept scene has talking with the player, there at its end, is
+    // still with them next turn (Eng.routineStaying): the conversation goes on.
+    const talking = Eng.present(state).filter((id) => Eng.talksAt(state, kept, id) != null && !Eng.seenLeaving(prose, state.characters[id]));
+    const came = [...new Set((p.res.cameOver || []).map((m) => m.id).concat(talking))];
+    if (came.length) {
+      if (state.routineEngaged && state.routineEngaged.turn === p.turn) state.routineEngaged.ids = [...new Set(state.routineEngaged.ids.concat(came))];
+      else state.routineEngaged = { turn: p.turn, ids: came };
+    }
     // Tiers follow the scene as it played out. After a step-in the events may
     // not have reached the player, so only the people there count.
     const eventWho = cut ? [] : [].concat(...(p.res.director || []).filter((d) => d.visibility !== 'hidden').map((d) => d.who || []));

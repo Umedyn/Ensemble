@@ -32,7 +32,8 @@ const facts = (g, id) => g.state.facts.filter((f) => (f.about || []).includes(id
 
 test('someone missing from where they usually are is noticed, with a line and a small fact', async () => {
   const g = game();
-  g.Eng.setLocation(g.state, 'aoi', 'plaza');
+  // Taken there by the story this step; with no reason they'd go back (routines snap).
+  g.Eng.storyMove(g.state, 'aoi', 'plaza');
   const { user, out } = await play(g);
   assert.match(user, /notices: Aoi Mori isn't here, though they usually are at this hour\./);
   assert.equal(out.res.noticed.kind, 'absence');

@@ -340,3 +340,53 @@ test('someone off their place in the player\'s room is listed as leaving at the 
   g.Eng.storyMove(g.state, 'aoi', 'yard');
   assert.deepEqual([...g.Eng.routineLeaving(g.state, ['aoi'], 1)], []);
 });
+
+test('at the end of a turn too short to reach the hour, anyone off their place with no reason goes back', () => {
+  const g = game();
+  g.state.time = { day: MONDAY, hour: 8.5 };
+  advance(g, 1); // 9:30, in class
+  g.Eng.setLocation(g.state, 'aoi', 'yard');
+  advance(g, 0.1); // 9:36: no hour crossed
+  assert.equal(g.where('aoi'), 'classroom');
+  // Kept by the scene, they stay.
+  g.Eng.setLocation(g.state, 'aoi', 'yard');
+  g.Eng.advanceTime(g.state, 0.1, { events: [], staying: { aoi: 'the player is dealing with them' } });
+  assert.equal(g.where('aoi'), 'yard');
+});
+
+test('someone living their routine eases toward rested within hours; off it with the player, they climb', () => {
+  const g = game();
+  g.state.time = { day: MONDAY, hour: 8.5 };
+  advance(g, 1);
+  Object.assign(g.state.characters.aoi.needs, { hunger: 0.8 });
+  advance(g, 6);
+  assert.ok(g.state.characters.aoi.needs.hunger < 0.5, `six hours of her day: ${g.state.characters.aoi.needs.hunger}`);
+  // With the player and off their day, they climb.
+  const h = game();
+  h.state.time = { day: MONDAY, hour: 9.5 };
+  h.state.characters.sora.status.location = 'plaza';
+  h.Eng.storyMove(h.state, 'aoi', 'plaza');
+  h.state.characters.aoi.tier = 'local';
+  h.state.characters.aoi.needs.hunger = 0.4;
+  advance(h, 0.9);
+  assert.ok(h.state.characters.aoi.needs.hunger > 0.4, 'off her day, with the player');
+});
+
+test('the update step raises someone else\'s need only when they were in the scene, and a little a turn', () => {
+  const g = game();
+  const here = g.state.characters.sora.status.location;
+  g.Eng.setLocation(g.state, 'aoi', here);
+  g.state.characters.aoi.needs.hunger = 0.2;
+  g.state.characters.ken.needs.hunger = 0.2;
+  g.Eng.setLocation(g.state, 'ken', 'workshop');
+  const report = g.Eng.applyUpdate(g.state, { state: [
+    { target: 'char:aoi', field: 'need', need: 'hunger', delta: 0.9 },
+    { target: 'char:ken', field: 'need', need: 'hunger', delta: 0.3 },
+  ] }, ['aoi'], { startLoc: here, endLoc: here });
+  assert.equal(Math.round(g.state.characters.aoi.needs.hunger * 100), 45, 'at most a quarter a turn');
+  assert.equal(g.state.characters.ken.needs.hunger, 0.2);
+  assert.ok([...report.rejected].some((r) => /wasn't in the scene/.test(r)));
+  // Easing is anyone's.
+  g.Eng.applyUpdate(g.state, { state: [{ target: 'char:ken', field: 'need', need: 'hunger', delta: -0.1 }] }, ['aoi'], { startLoc: here, endLoc: here });
+  assert.ok(g.state.characters.ken.needs.hunger < 0.2);
+});

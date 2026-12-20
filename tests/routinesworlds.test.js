@@ -188,3 +188,25 @@ test('a real school day plays through turns with people coming and going', async
   const out = await E.Engine.runTurn(state, 'I sit through class.', 'hour');
   assert.ok(out.res.routineDay);
 });
+
+// The owner's playtest, Seiryo, 140 turns: nearly the whole cast exhausted and
+// stressed after a day or so. A school day and a night of plain turns leave
+// people living their routine rested, and all of them where their day has them.
+test('a Seiryo day and night of turns leaves the cast rested and at their schedule spots', async () => {
+  const { newGame, mockLLM } = require('./helpers');
+  const { E, state } = newGame('seiryo-high', 'hayakawa');
+  mockLLM(E, (call) => {
+    if (call.kind.startsWith('intent (agenda)')) return { routine: true };
+    if (call.kind.startsWith('intent')) return { player: { summary: 'goes along' }, intents: [], events: [] };
+    if (call.kind.startsWith('narrate')) return '[+0m] You go along with the day.\n\n[+20m] The room hums around you.';
+    if (call.kind.startsWith('update')) return { facts: [], state: [], relations: [] };
+    return { title: 'T', summary: 'S' };
+  });
+  const steps = ['moment', 'moment', 'hour', 'moment', 'hours'];
+  for (let t = 0; t < 40; t++) await E.Engine.runTurn(state, t % 7 === 0 ? 'I sit through class.' : 'I look around.', steps[t % steps.length]);
+  const cast = E.Engine.cast(state, { alive: true, includePlayer: false }).filter((id) => state.characters[id].joined == null);
+  const tired = cast.filter((id) => Object.values(state.characters[id].needs).some((v) => v >= 0.6));
+  assert.deepEqual([...tired], [], 'nobody tired or stressed from an ordinary day');
+  const off = cast.filter((id) => state.characters[id].routine && !E.Engine.atRoutinePlace(state, id, state.time));
+  assert.deepEqual([...off], [], 'everyone where their day has them');
+});

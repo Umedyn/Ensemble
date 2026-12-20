@@ -89,3 +89,26 @@ test('in a played turn the map shows them coming over at their beat, and a step-
   await E.Engine.commitPending(state, 1, () => {});
   assert.equal(where(g, 'aoi'), 'classroom-1c');
 });
+
+test('someone the scene has talking with the player in their room stays with them the next turn', async () => {
+  const g = school();
+  const { E, state } = g;
+  E.Engine.setLocation(state, 'aoi', 'classroom-1b');
+  state.characters.aoi.routineState = { slot: null, left: 'classroom-1b' };
+  let n = 0;
+  mockLLM(E, (call) => {
+    if (call.kind.startsWith('intent (agenda)')) return { routine: true };
+    if (call.kind.startsWith('intent')) return { player: { summary: 'listens' }, intents: [], events: [] };
+    if (call.kind.startsWith('narrate')) return n++ === 0 ? '[+0m] Aoi perches on your desk and says, "So, about the festival."' : '[+0m] You listen.';
+    if (call.kind.startsWith('update')) return { facts: [], state: [], relations: [] };
+    return { title: 'T', summary: 'S' };
+  });
+  await E.Engine.runTurn(state, 'I listen to Aoi.', 'moment');
+  assert.equal(where(g, 'aoi'), 'classroom-1b', 'the player is dealing with her');
+  // The next action doesn't name her, but the scene had her talking with the player.
+  await E.Engine.runTurn(state, 'I nod along.', 'moment');
+  assert.equal(where(g, 'aoi'), 'classroom-1b', 'still talking: she stays');
+  // A turn later, with no talk and no name, she goes back to her own class.
+  await E.Engine.runTurn(state, 'I look out of the window.', 'moment');
+  assert.equal(where(g, 'aoi'), 'classroom-1c');
+});

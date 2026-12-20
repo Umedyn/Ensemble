@@ -4,8 +4,5 @@
   },
   "zombie-holdout": {
     "statue:webb": "Webb keeps to the lot during the siege: the holdout is a fixed world (\"routines\": \"fixed\")."
-  },
-  "frontier": {
-    "repeatedEvents:a longdelayed reply finally comes to eve": "The mock model draws local events from ten stock phrases; with people back at their schedule spots each hour (routines snap back), seed 1 happens to draw this one four times in twenty turns. A real model words each event its own way."
   }
 }
